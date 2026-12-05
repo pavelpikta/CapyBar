@@ -116,16 +116,16 @@ struct PanelView: View {
     @ViewBuilder private var readyContent: some View {
         if controller.isPaused {
             // The way back sits right here; the way in is a secondary switch in settings.
-            VStack(alignment: .leading, spacing: 6) {
-                Text("All icons are back in the menu bar until you hide them again.")
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .alignedWithGear()
+            // One row, as tall as a row of icons, like "Choose Apps…" in an empty cubby.
+            HStack(spacing: PanelMetrics.gearSpacing) {
+                Text("All icons are showing.").foregroundStyle(.secondary)
+                Spacer(minLength: 0)
                 Button("Hide Again") { controller.isPaused = false }
                     .controlSize(.small)
                     .keyboardFocus(controller.panelFocus == .resume)
                     .help("Hide the icons in CapyBar again")
             }
+            .frame(minHeight: PanelMetrics.cell)
         } else if controller.panelEntries.isEmpty {
             EmptyCubby(controller: controller)
         } else {
