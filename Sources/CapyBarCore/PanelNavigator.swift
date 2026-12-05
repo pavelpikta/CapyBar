@@ -8,25 +8,26 @@ import Foundation
 /// and selects the best match. Return opens the selection. Escape clears the query first
 /// and closes the panel second.
 ///
-/// Tab and ⇧Tab move between the panel's zones (`Zone`), as in a browser: the icons, the
-/// gear, the camera and microphone row, the VPN row, the update row and, while settings are open, their tabs and rows.
+/// The arrows go on past the icons, as in a menu: the gear sits after the first row of
+/// icons, ↓ from the last row goes to the rows under them (camera and microphone, VPN,
+/// update) and, while settings are open, on into their rows; ↑ comes back. Tab and ⇧Tab
+/// jump between the same zones (`Zone`), as in a browser.
 /// Return or Space presses the zone in focus. A held key presses only once.
 public struct PanelNavigator: Equatable, Sendable {
 
-    /// The parts of the panel Tab moves between, in panel order.
+    /// The parts of the panel Tab and the arrows move between, in panel order. Settings
+    /// stay last; a zone beside the gear must also be left out of `lowerZones`.
     public enum Zone: Equatable, Sendable {
         case icons, capture, vpn, update, settings
         /// The buttons that stand in for the icons or sit under them: Hide Again while
         /// paused, Choose Apps… while nothing is hidden, Move to Applications.
         case resume, chooseApps, moveToApplications
-        /// Apps and Options: ← → switch.
-        case settingsTabs
-        /// The rows of the open settings tab: ↑ ↓ choose one, ⌥↑ ⌥↓ move it. The first
-        /// `tileCount` of them sit side by side: ← → choose between those.
+        /// The rows of the open settings: ↑ ↓ choose one, ⌥↑ ⌥↓ move it. The rows in
+        /// `tiles` sit side by side: ← → choose between those.
         case settingsRows
     }
 
-    /// What the panel shows right now that Tab can reach.
+    /// What the panel shows right now that the keyboard can reach.
     public struct Shown: Equatable, Sendable {
         public var icons = false
         public var resume = false
@@ -35,8 +36,8 @@ public struct PanelNavigator: Equatable, Sendable {
         public var vpn = false
         public var update = false
         public var moveToApplications = false
+        /// Settings are open. They always have rows: their own switches.
         public var settings = false
-        public var settingsRows = false
         public init() {}
     }
 
@@ -48,7 +49,7 @@ public struct PanelNavigator: Equatable, Sendable {
             (true, .settings),
             (shown.capture, .capture), (shown.vpn, .vpn), (shown.update, .update),
             (shown.moveToApplications, .moveToApplications),
-            (shown.settings, .settingsTabs), (shown.settings && shown.settingsRows, .settingsRows),
+            (shown.settings, .settingsRows),
         ]
         return all.filter(\.0).map(\.1)
     }
@@ -77,8 +78,6 @@ public struct PanelNavigator: Equatable, Sendable {
         /// Press the zone in focus (never `.icons`: those open with `open`). For
         /// `.settingsRows`, the row is `rowID`.
         case activate(Zone)
-        /// ← or → on the settings tabs.
-        case switchTab(by: Int)
         /// ⌥↑ or ⌥↓ on a settings row: move the row at this index of `rows` by `by`.
         case moveRow(Int, by: Int)
         case close
@@ -99,18 +98,20 @@ public struct PanelNavigator: Equatable, Sendable {
     public var columns: Int
     /// The zones the panel shows right now; set with `setZones`.
     public private(set) var zones: [Zone] = [.icons]
-    /// The zone Tab chose; nil until Tab is used, and then the keys go to the icons.
+    /// The zone Tab or an arrow chose; nil until then, and the keys go to the icons.
     public private(set) var focus: Zone?
     /// The IDs of the rows in `.settingsRows`, in order; set with `setZones`.
     public private(set) var rows: [String] = []
-    /// How many of `rows`, from the first, sit side by side as tiles above the others.
-    public private(set) var tileCount = 0
+    /// The positions in `rows` that sit side by side as tiles, between the rows above
+    /// and under them.
+    public private(set) var tiles: Range<Int> = 0..<0
     /// The chosen settings row. Kept by ID, so a row added above it or a reorder never
     /// moves the choice to another row.
     public private(set) var rowID: String?
     /// Where the chosen row was, for the next arrow once that row is gone.
     private var lastRow = 0
-    /// The tile ↓ left from, so ↑ from the row under the tiles goes back to it.
+    /// The tile an arrow left the tiles from, counted from the first tile, so coming back
+    /// from above or under them lands on it again.
     private var lastTile = 0
     /// Focus left a zone that went away: the next Return or Space must not press
     /// something the user never chose.
@@ -135,21 +136,21 @@ public struct PanelNavigator: Equatable, Sendable {
 
     /// The panel's zones changed (a VPN connected, an update came, the icons went): a
     /// zone that left takes the focus with it, and a row that left takes the choice.
-    /// `tileCount`: how many of the rows, from the first, sit side by side.
-    public mutating func setZones(_ newZones: [Zone], rows newRows: [String] = [], tileCount newTileCount: Int = 0) {
+    /// `tiles`: the positions in `rows` that sit side by side.
+    public mutating func setZones(_ newZones: [Zone], rows newRows: [String] = [], tiles newTiles: Range<Int> = 0..<0) {
         zones = newZones
         if let focus, !newZones.contains(focus) {
             self.focus = nil
             if focus != .icons { lostFocus = true }
         }
         rows = newRows
-        tileCount = min(max(0, newTileCount), newRows.count)
-        if lastTile >= tileCount { lastTile = 0 }
+        tiles = newTiles.clamped(to: 0..<newRows.count)
+        if lastTile >= tiles.count { lastTile = 0 }
         if let row { lastRow = row } else { rowID = nil }
     }
 
-    /// The settings switched tab: no row chosen, and the first arrow starts at the top.
-    public mutating func clearRow() {
+    /// No row chosen, and the first arrow starts at the top.
+    private mutating func clearRow() {
         rowID = nil
         lastRow = 0
         lastTile = 0
@@ -245,10 +246,7 @@ public struct PanelNavigator: Equatable, Sendable {
             query.removeLast()
             refilter(keeping: nil)
             return .handled
-        case .left: return move(by: -1)
-        case .right: return move(by: 1)
-        case .up: return move(by: -columns)
-        case .down: return move(by: columns)
+        case .left, .right, .up, .down: return moveOnIcons(key)
         case .returnKey:
             guard !results.isEmpty else { return .handled }
             return .open(results[selection ?? 0])
@@ -259,15 +257,13 @@ public struct PanelNavigator: Equatable, Sendable {
         }
     }
 
-    /// Keys while Tab has put the focus outside the icons: Return and Space press it,
-    /// arrows work in settings and stay put elsewhere, typing goes back to the icons and
-    /// searches. Nil: handle as usual.
+    /// Keys while the focus is outside the icons: Return and Space press it, the arrows
+    /// move on through the panel (and through the rows in settings), typing goes back
+    /// to the icons and searches. Nil: handle as usual.
     private mutating func handleOutsideIcons(_ key: Key) -> Effect? {
         guard let focus, focus != .icons else { return nil }
         switch (focus, key) {
         case (_, .returnKey), (_, .text(" ")): return .activate(focus)
-        case (.settingsTabs, .left): return .switchTab(by: -1)
-        case (.settingsTabs, .right): return .switchTab(by: 1)
         case (.settingsRows, .up), (.settingsRows, .down), (.settingsRows, .left), (.settingsRows, .right):
             guard !rows.isEmpty else { return .handled }
             // The first arrow only shows where the choice is.
@@ -275,12 +271,24 @@ public struct PanelNavigator: Equatable, Sendable {
                 chooseRow(lastRow)
                 return .handled
             }
-            if let next = nextRow(from: row, for: key) { chooseRow(next) }
+            if let next = nextRow(from: row, for: key) {
+                chooseRow(next)
+            } else if key == .up {
+                // Nothing above in settings: back to the rows over them.
+                return moveAmongLowerZones(from: focus, by: -1)
+            }
             return .handled
         case (.settingsRows, .moveItemUp), (.settingsRows, .moveItemDown):
             guard let row else { return .handled }
             return .moveRow(row, by: key == .moveItemUp ? -1 : 1)
-        case (_, .left), (_, .right), (_, .up), (_, .down), (_, .moveItemUp), (_, .moveItemDown):
+        case (.settings, .left), (.settings, .right): return stepFromGear(by: key == .left ? -1 : 1)
+        case (.resume, .left), (.resume, .right), (.chooseApps, .left), (.chooseApps, .right):
+            if zones.contains(.settings) { self.focus = .settings }
+            return .handled
+        case (.settings, .down), (.resume, .down), (.chooseApps, .down): return enterLowerZones()
+        case (_, .up): return moveAmongLowerZones(from: focus, by: -1)
+        case (_, .down): return moveAmongLowerZones(from: focus, by: 1)
+        case (_, .left), (_, .right), (_, .moveItemUp), (_, .moveItemDown):
             return .handled
         case (_, .text), (_, .deleteBackward): self.focus = .icons
         case (_, .tab), (_, .backTab), (_, .escape): break
@@ -291,9 +299,17 @@ public struct PanelNavigator: Equatable, Sendable {
     /// Steps through `zones` and wraps around. From no focus, Tab starts at the first
     /// zone and ⇧Tab at the last; arriving at the icons selects one. An icon already
     /// selected (the shortcut, an arrow, a search) counts as being on the icons, so Tab
-    /// never stops on what is already chosen.
+    /// never stops on what is already chosen. In settings Tab stops at each part
+    /// (`rowParts`) before going on, as in a form.
     private mutating func moveFocus(by step: Int) -> Effect {
         guard !zones.isEmpty else { return .handled }
+        let parts = rowParts
+        if focus == .settingsRows, let row, let part = parts.firstIndex(where: { $0.contains(row) }),
+            parts.indices.contains(part + step)
+        {
+            choose(part: parts[part + step])
+            return .handled
+        }
         let current = focus ?? (selection != nil ? .icons : nil)
         let next: Zone
         if let current, let current = zones.firstIndex(of: current) {
@@ -303,32 +319,47 @@ public struct PanelNavigator: Equatable, Sendable {
         }
         focus = next
         if next == .icons { beginKeyboardUse() }
-        if next == .settingsRows, row == nil, !rows.isEmpty { chooseRow(lastRow) }
+        // Arriving in settings: their first part with Tab, their last with ⇧Tab.
+        if next == .settingsRows, let part = step > 0 ? parts.first : parts.last { choose(part: part) }
         return .handled
+    }
+
+    /// The parts of settings Tab stops at, top to bottom: the rows above the tiles, the
+    /// tiles, the rows under them. Empty ones are left out.
+    private var rowParts: [Range<Int>] {
+        [0..<tiles.lowerBound, tiles, tiles.upperBound..<rows.count].filter { !$0.isEmpty }
+    }
+
+    /// The first row of a part; for the tiles, the one the arrows last left.
+    private mutating func choose(part: Range<Int>) {
+        chooseRow(part == tiles ? tiles.lowerBound + lastTile : part.lowerBound)
     }
 
     private mutating func chooseRow(_ index: Int) {
         let index = min(max(0, index), rows.count - 1)
         rowID = rows[index]
         lastRow = index
-        if index < tileCount { lastTile = index }
+        if tiles.contains(index) { lastTile = index - tiles.lowerBound }
     }
 
     /// Where an arrow goes from `row`, by where things are drawn; nil: it stays. On the
-    /// tiles ← → step between them and ↓ goes to the first row under them. Under them
-    /// ↑ ↓ step a row, and ↑ from the first row goes back to the tile ↓ left. ← → do
-    /// nothing there, as in a list.
+    /// tiles ← → step between them, ↑ goes to the row above them and ↓ to the row under
+    /// them. Elsewhere ↑ ↓ step a row, and arriving at the tiles lands on the one the
+    /// arrows last left. ← → do nothing there, as in a list.
     private func nextRow(from row: Int, for key: Key) -> Int? {
-        let isTile = row < tileCount
+        let isTile = tiles.contains(row)
+        let tile = tiles.isEmpty ? nil : tiles.lowerBound + lastTile
         switch key {
-        case .left: return isTile && row > 0 ? row - 1 : nil
-        case .right: return isTile && row + 1 < tileCount ? row + 1 : nil
+        case .left: return isTile && row > tiles.lowerBound ? row - 1 : nil
+        case .right: return isTile && row + 1 < tiles.upperBound ? row + 1 : nil
         case .up:
-            if isTile { return nil }
-            return row == tileCount && tileCount > 0 ? lastTile : row - 1
+            if isTile { return tiles.lowerBound > 0 ? tiles.lowerBound - 1 : nil }
+            if row == tiles.upperBound, let tile { return tile }
+            return row > 0 ? row - 1 : nil
         case .down:
-            if isTile { return tileCount < rows.count ? tileCount : nil }
-            return row + 1
+            if isTile { return tiles.upperBound < rows.count ? tiles.upperBound : nil }
+            if row + 1 == tiles.lowerBound, let tile { return tile }
+            return row + 1 < rows.count ? row + 1 : nil
         default: return nil
         }
     }
@@ -337,27 +368,123 @@ public struct PanelNavigator: Equatable, Sendable {
         !character.isNewline && !character.unicodeScalars.contains { CharacterSet.controlCharacters.contains($0) }
     }
 
-    /// Left and right step through the icons and wrap around; up and down move a whole
-    /// row and stop at the edges, like any grid.
-    private mutating func move(by step: Int) -> Effect {
-        guard !results.isEmpty else { return .handled }
-        guard let current = selection else {
-            selection = step < 0 ? results.count - 1 : 0
+    /// The zones drawn under the top row (the icons, or a button in their place, and the
+    /// gear beside them), top to bottom.
+    private var lowerZones: [Zone] {
+        zones.filter { ![.icons, .resume, .chooseApps, .settings].contains($0) }
+    }
+
+    /// Where ↑ from under the top row lands: the icons while any match, otherwise the
+    /// button in their place, otherwise the gear.
+    private var topZone: Zone? {
+        if zones.contains(.icons), !results.isEmpty { return .icons }
+        return zones.first { $0 == .resume || $0 == .chooseApps } ?? zones.first { $0 == .settings }
+    }
+
+    private var lastRowStart: Int { (results.count - 1) / columns * columns }
+
+    /// ← and → read the icons as one line, row by row, with the gear after the first row,
+    /// and wrap around. ↑ and ↓ move a whole row; ↓ from the last row goes on to the rows
+    /// under the icons, ↑ from the first stays.
+    private mutating func moveOnIcons(_ key: Key) -> Effect {
+        guard zones.contains(.icons) else {
+            // No icons (paused, nothing hidden yet): the first arrow starts at the top.
+            focus = topZone ?? zones.first
             return .handled
         }
-        if abs(step) == 1 {
-            selection = (current + step + results.count) % results.count
-        } else {
-            let target = current + step
-            // Down from the row above a short last row lands on its last icon.
-            if target >= results.count {
-                let lastRowStart = (results.count - 1) / columns * columns
-                if current < lastRowStart { selection = results.count - 1 }
-            } else if target >= 0 {
-                selection = target
+        guard !results.isEmpty else {
+            // Nothing matches the search: the arrows go on to what is still there.
+            switch key {
+            case .down: return enterLowerZones()
+            case .left, .right: if zones.contains(.settings) { focus = .settings }
+            default: break
             }
+            return .handled
+        }
+        guard let current = selection else {
+            selection = key == .left || key == .up ? results.count - 1 : 0
+            return .handled
+        }
+        switch key {
+        case .left, .right:
+            // In the line the gear stands at `gearPosition`, so icons after it count one more.
+            let position = gearPosition.map { current < $0 ? current : current + 1 } ?? current
+            stepInLine(from: position, by: key == .left ? -1 : 1)
+        case .up:
+            if current >= columns { selection = current - columns }
+        case .down:
+            if current + columns < results.count {
+                selection = current + columns
+            } else if current < lastRowStart {
+                // Down from the row above a short last row lands on its last icon.
+                selection = results.count - 1
+            } else {
+                return enterLowerZones()
+            }
+        default: break
         }
         return .handled
+    }
+
+    /// Where the gear stands in the line ← → read: after the first row. Nil without it.
+    private var gearPosition: Int? {
+        zones.contains(.settings) ? min(columns, results.count) : nil
+    }
+
+    /// One step along the line of icons and the gear, wrapping around. `position`
+    /// counts the gear.
+    private mutating func stepInLine(from position: Int, by step: Int) {
+        let gear = gearPosition
+        let count = results.count + (gear == nil ? 0 : 1)
+        let next = (position + step + count) % count
+        if next == gear {
+            focus = .settings
+            return
+        }
+        if focus == .settings { focus = .icons }
+        selection = gear.map { next > $0 ? next - 1 : next } ?? next
+    }
+
+    /// ← → on the gear: on along the line of icons; without icons, to the button in
+    /// their place.
+    private mutating func stepFromGear(by step: Int) -> Effect {
+        if let gear = gearPosition, zones.contains(.icons), !results.isEmpty {
+            stepInLine(from: gear, by: step)
+        } else if let lead = zones.first(where: { $0 == .resume || $0 == .chooseApps }) {
+            focus = lead
+        }
+        return .handled
+    }
+
+    /// ↓ from the top row: the first zone under it, if there is one.
+    private mutating func enterLowerZones() -> Effect {
+        guard let first = lowerZones.first else { return .handled }
+        enter(first)
+        return .handled
+    }
+
+    /// ↑ or ↓ from a zone under the top row: the next one that way. Above the first comes
+    /// the top row (`topZone`), where the selected icon takes it.
+    private mutating func moveAmongLowerZones(from zone: Zone, by step: Int) -> Effect {
+        let lower = lowerZones
+        guard let index = lower.firstIndex(of: zone) else { return .handled }
+        let target = index + step
+        if lower.indices.contains(target) {
+            enter(lower[target])
+        } else if target < 0, let top = topZone {
+            focus = top
+            if top == .icons, selection == nil { selection = lastRowStart }
+        }
+        return .handled
+    }
+
+    /// Arriving at a zone with an arrow. Settings come last, so an arrow only ever
+    /// enters them from above: at their first row, or at the tile the arrows last left
+    /// when the tiles come first.
+    private mutating func enter(_ zone: Zone) {
+        focus = zone
+        guard zone == .settingsRows, !rows.isEmpty else { return }
+        chooseRow(tiles.first == 0 ? lastTile : 0)
     }
 
     private mutating func refilter(keeping title: String?) {

@@ -172,7 +172,7 @@ private struct GearButton: View {
         }
     }
 
-    /// Tab chose the gear: Return or Space opens or closes settings.
+    /// The keyboard chose the gear: Return or Space opens or closes settings.
     private var isFocused: Bool { controller.panelFocus == .settings }
 }
 

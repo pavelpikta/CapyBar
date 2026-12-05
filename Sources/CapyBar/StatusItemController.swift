@@ -156,7 +156,7 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
         case .activate(.update):
             Updater.shared.openDownloadPage()
             return true
-        case .activate, .switchTab, .moveRow:
+        case .activate, .moveRow:
             return true
         case .close:
             popover.performClose(nil)

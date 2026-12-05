@@ -13,6 +13,10 @@ func keyboardTests() {
         for character in text { _ = nav.handle(.text(String(character))) }
     }
     func title(_ nav: PanelNavigator) -> String? { nav.selectedIndex.map { titles[$0] } }
+    /// Tab from wherever the focus is until it reaches the settings rows.
+    func tabIntoSettings(_ nav: inout PanelNavigator) {
+        for _ in 0..<nav.zones.count where nav.focus != .settingsRows { _ = nav.handle(.tab) }
+    }
 
     section("Keyboard: opening the panel")
     do {
@@ -229,7 +233,8 @@ func keyboardTests() {
         check(nav.focus == .vpn && !nav.isOnIcons, "Tab: the VPN row")
         check(nav.handle(.returnKey) == .activate(.vpn), "Return presses the VPN row")
         check(nav.handle(.text(" ")) == .activate(.vpn), "so does Space")
-        check(nav.handle(.down) == .handled && nav.focus == .vpn, "arrows leave the focus where it is")
+        check(nav.handle(.down) == .handled && nav.focus == .update, "↓ from the VPN row: the update row")
+        check(nav.handle(.up) == .handled && nav.focus == .vpn, "↑ back")
         _ = nav.handle(.tab)
         check(nav.focus == .update, "Tab: the update row")
         _ = nav.handle(.tab)
@@ -295,7 +300,7 @@ func keyboardTests() {
     section("Keyboard: Tab goes on into open settings")
     do {
         var nav = navigator()
-        nav.setZones([.icons, .settings, .settingsTabs, .settingsRows], rows: ["a", "b", "c"])
+        nav.setZones([.icons, .settings, .settingsRows], rows: ["a", "b", "c"])
         _ = nav.handle(.backTab)
         check(nav.focus == .settingsRows && nav.row == 0, "arriving at the rows chooses the first")
         check(nav.handle(.up) == .handled && nav.row == 0, "↑ stops at the first row")
@@ -308,18 +313,11 @@ func keyboardTests() {
         check(nav.handle(.moveItemUp) == .moveRow(2, by: -1), "⌥↑ asks to move the row up")
         check(nav.handle(.moveItemDown) == .moveRow(2, by: 1), "⌥↓ asks to move it down")
         _ = nav.handle(.backTab)
-        check(nav.focus == .settingsTabs, "⇧Tab: the tabs")
-        check(nav.handle(.right) == .switchTab(by: 1), "→ switches to the next tab")
-        check(nav.handle(.left) == .switchTab(by: -1), "← to the previous one")
-        check(nav.handle(.returnKey) == .activate(.settingsTabs), "Return presses the tabs")
+        check(nav.focus == .settings, "⇧Tab: the gear")
         check(nav.handle(.moveItemUp) == .handled, "⌥↑ outside the rows does nothing")
         _ = nav.handle(.tab)
-        check(nav.row == 2, "back on the rows: the same row")
+        check(nav.row == 0, "Tab back into settings: their first row, as in a form")
 
-        nav.clearRow()
-        check(nav.row == nil, "another tab: no row chosen")
-        _ = nav.handle(.down)
-        check(nav.row == 0, "then the first arrow chooses the first row")
         nav.setZones([.icons, .settings])
         check(nav.focus == nil, "settings closed: the focus goes back to the icons")
         nav.reset()
@@ -328,16 +326,99 @@ func keyboardTests() {
         check(icons.handle(.moveItemUp) == .ignored, "⌥↑ on the icons is not ours")
     }
 
+    section("Keyboard: arrows go on past the icons")
+    do {
+        // Rows of four: Raycast…1Password, Slack…LuLu, Codex.
+        var nav = navigator()
+        nav.setZones([.icons, .settings, .vpn, .update, .settingsRows], rows: ["a1", "t1", "t2", "r1"], tiles: 1..<3)
+        nav.beginKeyboardUse()
+        _ = nav.handle(.right)
+        _ = nav.handle(.right)
+        _ = nav.handle(.right)
+        check(title(nav) == "1Password", "set up: the end of the first row")
+        check(nav.handle(.right) == .handled && nav.focus == .settings, "→ from the end of the first row: the gear")
+        _ = nav.handle(.right)
+        check(nav.focus == .icons && title(nav) == "Slack", "→ from the gear: the next row")
+        _ = nav.handle(.left)
+        check(nav.focus == .settings, "← from the start of the second row: the gear")
+        _ = nav.handle(.left)
+        check(nav.isOnIcons && title(nav) == "1Password", "← from the gear: the end of the first row")
+        _ = nav.handle(.down)
+        _ = nav.handle(.down)
+        check(title(nav) == "Codex", "↓ into a short last row lands on its last icon")
+        check(nav.handle(.down) == .handled && nav.focus == .vpn, "↓ from the last row: the row under the icons")
+        _ = nav.handle(.down)
+        check(nav.focus == .update, "↓ the next row")
+        _ = nav.handle(.down)
+        check(nav.focus == .settingsRows && nav.rowID == "a1", "↓ into settings: their first row")
+        _ = nav.handle(.down)
+        check(nav.rowID == "t1", "↓ on through settings")
+        _ = nav.handle(.up)
+        _ = nav.handle(.up)
+        check(nav.focus == .update, "↑ from the first settings row: the row above")
+        _ = nav.handle(.up)
+        _ = nav.handle(.up)
+        check(nav.isOnIcons && title(nav) == "Codex", "↑ from the first row under the icons: the icon left")
+        _ = nav.handle(.tab)
+        check(nav.focus == .settings, "Tab still works")
+        check(nav.handle(.down) == .handled && nav.focus == .vpn, "↓ from the gear: the row under the icons")
+        check(nav.handle(.up) == .handled && nav.isOnIcons, "and ↑ goes to the icons")
+
+        var oneRow = PanelNavigator(titles: ["A", "B"], columns: 4)
+        oneRow.setZones([.icons, .settings])
+        oneRow.beginKeyboardUse()
+        _ = oneRow.handle(.right)
+        check(oneRow.handle(.right) == .handled && oneRow.focus == .settings, "one row: → from the end, the gear")
+        _ = oneRow.handle(.right)
+        check(oneRow.selection == 0 && oneRow.isOnIcons, "→ from the gear wraps to the first icon")
+        _ = oneRow.handle(.left)
+        check(oneRow.focus == .settings, "← from the first icon wraps to the gear")
+        check(oneRow.handle(.down) == .handled && oneRow.focus == .settings, "nothing under the icons: ↓ stays")
+        var manyRows = navigator()
+        manyRows.setZones([.icons, .settings])
+        manyRows.beginKeyboardUse()
+        _ = manyRows.handle(.left)
+        check(title(manyRows) == "Codex", "several rows: ← from the first icon wraps to the last, past the gear")
+
+        var paused = PanelNavigator(titles: [], columns: 4)
+        paused.setZones([.resume, .settings, .vpn])
+        check(paused.handle(.down) == .handled && paused.focus == .resume, "no icons: an arrow starts at the top")
+        _ = paused.handle(.right)
+        check(paused.focus == .settings, "→ from Hide Again: the gear")
+        _ = paused.handle(.left)
+        check(paused.focus == .resume, "← back")
+        _ = paused.handle(.down)
+        check(paused.focus == .vpn, "↓ the row under it")
+        _ = paused.handle(.up)
+        check(paused.focus == .resume, "↑ back to Hide Again")
+
+        var search = navigator()
+        search.setZones([.icons, .settings, .vpn])
+        type("zzz", into: &search)
+        check(search.results.isEmpty && search.handle(.down) == .handled, "set up: nothing matches")
+        check(search.focus == .vpn, "nothing matches: ↓ still goes on")
+        check(search.handle(.up) == .handled && search.focus == .settings, "↑ back: the gear, not empty icons")
+        var searchNoRows = navigator()
+        searchNoRows.setZones([.icons, .settings])
+        type("zzz", into: &searchNoRows)
+        check(searchNoRows.handle(.right) == .handled && searchNoRows.focus == .settings, "nothing matches: → the gear")
+        _ = searchNoRows.handle(.left)
+        check(searchNoRows.focus == .settings, "← on the gear with nothing to go to stays")
+        type("a", into: &searchNoRows)
+        check(searchNoRows.query == "zzza" && searchNoRows.isOnIcons, "typing on the gear still searches")
+    }
+
     section("Keyboard: tiles side by side above the rows")
     do {
         var nav = navigator()
-        // Three tiles in a row, then a card of two rows, like the Options tab.
-        nav.setZones(
-            [.icons, .settings, .settingsTabs, .settingsRows], rows: ["t1", "t2", "t3", "r1", "r2"], tileCount: 3)
-        _ = nav.handle(.backTab)
+        // Three tiles in a row, then rows under them, like settings.
+        nav.setZones([.icons, .settings, .settingsRows], rows: ["t1", "t2", "t3", "r1", "r2"], tiles: 0..<3)
+        tabIntoSettings(&nav)
         check(nav.rowID == "t1", "arriving at the rows chooses the first tile")
         check(nav.handle(.left) == .handled && nav.rowID == "t1", "← stops at the first tile")
-        check(nav.handle(.up) == .handled && nav.rowID == "t1", "↑ on a tile stays")
+        check(nav.handle(.up) == .handled && nav.focus == .icons, "↑ from a tile with nothing above: out of settings")
+        tabIntoSettings(&nav)
+        check(nav.focus == .settingsRows && nav.rowID == "t1", "Tab back: the tiles, at the tile left")
         _ = nav.handle(.right)
         check(nav.rowID == "t2", "→ the next tile")
         _ = nav.handle(.right)
@@ -349,20 +430,90 @@ func keyboardTests() {
         check(nav.rowID == "r2", "↓ under the tiles steps a row")
         _ = nav.handle(.up)
         check(nav.handle(.up) == .handled && nav.rowID == "t2", "↑ from the first row: back to the tile ↓ left")
-        nav.clearRow()
-        _ = nav.handle(.down)
+        nav.reset()
+        tabIntoSettings(&nav)
         _ = nav.handle(.down)
         _ = nav.handle(.up)
-        check(nav.rowID == "t1", "after another tab, ↑ goes back to the first tile")
+        check(nav.rowID == "t1", "after the panel closed, ↑ goes back to the first tile")
 
         var onlyTiles = navigator()
-        onlyTiles.setZones([.settingsTabs, .settingsRows], rows: ["t1", "t2"], tileCount: 2)
-        _ = onlyTiles.handle(.tab)
+        onlyTiles.setZones([.settingsRows], rows: ["t1", "t2"], tiles: 0..<2)
         _ = onlyTiles.handle(.tab)
         check(onlyTiles.handle(.down) == .handled && onlyTiles.rowID == "t1", "nothing under the tiles: ↓ stays")
+
+        // No apps: the tiles come first, right under the rows above settings.
+        var noApps = navigator()
+        noApps.setZones([.icons, .settings, .vpn, .settingsRows], rows: ["t1", "t2", "t3", "r1"], tiles: 0..<3)
+        tabIntoSettings(&noApps)
+        _ = noApps.handle(.right)
+        check(noApps.rowID == "t2", "set up: the second tile")
+        check(noApps.handle(.up) == .handled && noApps.focus == .vpn, "↑ from a tile: the row above settings")
+        _ = noApps.handle(.down)
+        check(noApps.focus == .settingsRows && noApps.rowID == "t2", "↓ back: the tile ↑ left, not the first")
         var tooMany = navigator()
-        tooMany.setZones([.settingsRows], rows: ["a"], tileCount: 5)
-        check(tooMany.tileCount == 1, "never more tiles than rows")
+        tooMany.setZones([.settingsRows], rows: ["a"], tiles: 0..<5)
+        check(tooMany.tiles == 0..<1, "never more tiles than rows")
+    }
+
+    section("Keyboard: tiles between the apps and the card")
+    do {
+        var nav = navigator()
+        // Like settings: two apps, three tiles, then a card of two rows.
+        let rows = ["a1", "a2", "t1", "t2", "t3", "r1", "r2"]
+        nav.setZones([.icons, .settings, .settingsRows], rows: rows, tiles: 2..<5)
+        tabIntoSettings(&nav)
+        check(nav.rowID == "a1", "arriving at the rows chooses the first app")
+        check(nav.handle(.right) == .handled && nav.rowID == "a1", "→ on an app does nothing")
+        _ = nav.handle(.down)
+        _ = nav.handle(.down)
+        check(nav.rowID == "t1", "↓ from the last app: the first tile")
+        _ = nav.handle(.right)
+        check(nav.handle(.right) == .handled && nav.rowID == "t3", "→ steps the tiles")
+        check(nav.handle(.right) == .handled && nav.rowID == "t3", "→ stops at the last tile, not on the row after it")
+        _ = nav.handle(.left)
+        check(nav.handle(.up) == .handled && nav.rowID == "a2", "↑ from a tile: the last app")
+        _ = nav.handle(.down)
+        check(nav.rowID == "t2", "↓ back: the tile ↑ left")
+        _ = nav.handle(.down)
+        check(nav.rowID == "r1", "↓ from a tile: the first row of the card")
+        _ = nav.handle(.up)
+        check(nav.rowID == "t2", "↑ from the card: the tile ↓ left")
+        check(nav.handle(.moveItemUp) == .moveRow(3, by: -1), "⌥↑ on a tile: the controller decides")
+        nav.setZones([.icons, .settings, .settingsRows], rows: ["a0"] + rows, tiles: 3..<6)
+        check(nav.rowID == "t2" && nav.row == 4, "an app added above: still the same tile")
+        _ = nav.handle(.down)
+        _ = nav.handle(.up)
+        check(nav.rowID == "t2", "and the arrows still come back to it")
+    }
+
+    section("Keyboard: Tab stops at each part of settings")
+    do {
+        var nav = navigator()
+        // Two apps, three tiles, a card of two rows.
+        let rows = ["a1", "a2", "t1", "t2", "t3", "r1", "r2"]
+        nav.setZones([.icons, .settings, .vpn, .settingsRows], rows: rows, tiles: 2..<5)
+        tabIntoSettings(&nav)
+        check(nav.rowID == "a1", "Tab into settings: the first app")
+        _ = nav.handle(.down)
+        _ = nav.handle(.tab)
+        check(nav.focus == .settingsRows && nav.rowID == "t1", "Tab from an app: the tiles, not out of settings")
+        _ = nav.handle(.right)
+        _ = nav.handle(.tab)
+        check(nav.rowID == "r1", "Tab from a tile: the card")
+        _ = nav.handle(.backTab)
+        check(nav.rowID == "t2", "⇧Tab from the card: the tile left")
+        _ = nav.handle(.backTab)
+        check(nav.rowID == "a1", "⇧Tab from the tiles: the first app")
+        _ = nav.handle(.backTab)
+        check(nav.focus == .vpn, "⇧Tab from the first part: out to the row above")
+        _ = nav.handle(.tab)
+        check(nav.focus == .settingsRows && nav.rowID == "a1", "Tab back in: the first part again")
+        _ = nav.handle(.tab)
+        _ = nav.handle(.tab)
+        _ = nav.handle(.tab)
+        check(nav.focus == .icons, "Tab from the last part: round to the icons")
+        _ = nav.handle(.backTab)
+        check(nav.focus == .settingsRows && nav.rowID == "r1", "⇧Tab into settings: their last part")
     }
 
     section("Keyboard: the gear comes right after the icons")
@@ -376,12 +527,7 @@ func keyboardTests() {
             PanelNavigator.zones(for: shown) == [.icons, .settings, .vpn, .update, .moveToApplications],
             "icons, gear, then the rows under them")
         shown.settings = true
-        shown.settingsRows = true
-        check(
-            PanelNavigator.zones(for: shown).suffix(2) == [.settingsTabs, .settingsRows],
-            "open settings come last, as drawn")
-        shown.settingsRows = false
-        check(PanelNavigator.zones(for: shown).last == .settingsTabs, "no rows: only the tabs")
+        check(PanelNavigator.zones(for: shown).last == .settingsRows, "open settings come last, as drawn")
         check(PanelNavigator.zones(for: PanelNavigator.Shown()) == [.settings], "the gear is always there")
 
         var paused = PanelNavigator.Shown()
@@ -416,7 +562,7 @@ func keyboardTests() {
     section("Keyboard: a held key presses once")
     do {
         var nav = navigator()
-        nav.setZones([.icons, .settings, .settingsTabs, .settingsRows], rows: ["a", "b"])
+        nav.setZones([.icons, .settings, .settingsRows], rows: ["a", "b"])
         _ = nav.handle(.backTab)
         check(nav.handle(.text(" ")) == .activate(.settingsRows), "Space presses the row")
         check(nav.handle(.text(" "), isRepeat: true) == .handled, "held Space does not press again")
@@ -435,7 +581,7 @@ func keyboardTests() {
     section("Keyboard: the row stays on the same app")
     do {
         var nav = navigator()
-        let zones: [PanelNavigator.Zone] = [.icons, .settings, .settingsTabs, .settingsRows]
+        let zones: [PanelNavigator.Zone] = [.icons, .settings, .settingsRows]
         nav.setZones(zones, rows: ["slack", "zoom"])
         _ = nav.handle(.backTab)
         _ = nav.handle(.down)

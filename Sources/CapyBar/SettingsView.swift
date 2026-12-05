@@ -5,19 +5,32 @@ import SwiftUI
 struct SettingsSection: View {
     @Bindable var controller: CubbyController
 
-    private static let maxListHeight: CGFloat = 240
+    /// Up to ten apps the list shows them all; from eleven it scrolls, and the half row
+    /// at the bottom says so.
+    private static let maxListHeight = 10.5 * SettingsMetrics.rowHeight
 
+    /// One page, in the order the keyboard goes: the apps, which are what people come
+    /// here for, then the switches they come back to as tiles that show their state
+    /// (like Control Center), then the rest in a card of rows. The page is as tall as its
+    /// content, so a short app list leaves no gap above the version line, and it grows
+    /// downwards, so the gear stays under the pointer. The order matches
+    /// `CubbyController.settingsRows`.
     var body: some View {
         VStack(alignment: .leading, spacing: SettingsMetrics.sectionSpacing) {
-            FullWidthTabs(titles: ["Apps", "Options"], selection: tabIndex)
-                .focusRing(controller.panelFocus == .settingsTabs, cornerRadius: SettingsMetrics.tabsCornerRadius)
-            // Each tab is as tall as its own content, so a short app list leaves no gap
-            // above the version line. The panel grows downwards, so the tabs and the
-            // gear stay under the pointer when it changes height.
-            switch controller.settingsTab {
-            case .apps: apps
-            case .options: options
+            apps
+            // No title on screen: the tiles and the card say what they are. VoiceOver
+            // still hears where the app list ends and the options begin.
+            VStack(alignment: .leading, spacing: SettingsMetrics.sectionSpacing) {
+                HStack(spacing: SettingsMetrics.tileSpacing) {
+                    ForEach(CubbyController.OptionRow.tiles, id: \.self) { row in
+                        tile(row)
+                            .focusRing(controller.isFocused(row), cornerRadius: SettingsMetrics.cornerRadius)
+                    }
+                }
+                moreOptions
             }
+            .accessibilityElement(children: .contain)
+            .accessibilityLabel("Options")
             HStack {
                 HStack(spacing: 4) {
                     VersionLabel(showsUpdate: false)
@@ -32,49 +45,32 @@ struct SettingsSection: View {
         .controlSize(.small)
     }
 
-    private var tabIndex: Binding<Int> {
-        Binding(
-            get: { controller.settingsTab.rawValue },
-            set: { controller.settingsTab = CubbyController.SettingsTab(rawValue: $0) ?? .apps }
-        )
-    }
-
-    /// Like Control Center: the switches people come back to are tiles that show their
-    /// state, and the rest stays in a card of rows. The order matches `OptionRow`.
-    private var options: some View {
-        VStack(alignment: .leading, spacing: SettingsMetrics.sectionSpacing) {
-            HStack(spacing: SettingsMetrics.tileSpacing) {
-                ForEach(CubbyController.OptionRow.tiles, id: \.self) { row in
-                    tile(row)
-                        .focusRing(controller.isFocused(row), cornerRadius: SettingsMetrics.cornerRadius)
+    private var moreOptions: some View {
+        Card {
+            ShortcutRow(controller: controller)
+                .keyboardFocus(controller.isFocused(.shortcut))
+            CardDivider(isHidden: controller.isFocused(.shortcut) || controller.isFocused(.showsNotRunningApps))
+            SwitchRow("Keep apps that aren’t running", isOn: $controller.showsNotRunningApps)
+                .keyboardFocus(controller.isFocused(.showsNotRunningApps))
+                .help("Keep hidden apps that aren’t running in this panel, greyed out; click one to open it")
+            CardDivider(isHidden: controller.isFocused(.showsNotRunningApps) || controller.isFocused(.openAtLogin))
+            SwitchRow("Open at login", isOn: openAtLogin)
+                .keyboardFocus(controller.isFocused(.openAtLogin))
+                .disabled(!controller.canHide)
+                .help(
+                    controller.canHide
+                        ? "Start CapyBar when you log in, so hidden icons stay hidden after a restart"
+                        : "Available once CapyBar is in the Applications folder")
+            if controller.loginItemNeedsApproval {
+                HStack(spacing: 4) {
+                    Text("Allow CapyBar in Login Items to finish.")
+                        .foregroundStyle(.secondary)
+                    Button("Open Settings…") { LoginItem.openSystemSettings() }
+                        .buttonStyle(.link)
                 }
-            }
-            Card {
-                ShortcutRow(controller: controller)
-                    .keyboardFocus(controller.isFocused(.shortcut))
-                CardDivider(isHidden: controller.isFocused(.shortcut) || controller.isFocused(.showsNotRunningApps))
-                SwitchRow("Keep apps that aren’t running", isOn: $controller.showsNotRunningApps)
-                    .keyboardFocus(controller.isFocused(.showsNotRunningApps))
-                    .help("Keep hidden apps that aren’t running in this panel, greyed out; click one to open it")
-                CardDivider(isHidden: controller.isFocused(.showsNotRunningApps) || controller.isFocused(.openAtLogin))
-                SwitchRow("Open at login", isOn: openAtLogin)
-                    .keyboardFocus(controller.isFocused(.openAtLogin))
-                    .disabled(!controller.canHide)
-                    .help(
-                        controller.canHide
-                            ? "Start CapyBar when you log in, so hidden icons stay hidden after a restart"
-                            : "Available once CapyBar is in the Applications folder")
-                if controller.loginItemNeedsApproval {
-                    HStack(spacing: 4) {
-                        Text("Allow CapyBar in Login Items to finish.")
-                            .foregroundStyle(.secondary)
-                        Button("Open Settings…") { LoginItem.openSystemSettings() }
-                            .buttonStyle(.link)
-                    }
-                    .font(.caption)
-                    .padding(.vertical, 4)
-                    .keyboardFocus(controller.isFocused(.loginApproval))
-                }
+                .font(.caption)
+                .padding(.vertical, 4)
+                .keyboardFocus(controller.isFocused(.loginApproval))
             }
         }
     }
@@ -174,7 +170,7 @@ struct SettingsSection: View {
             .environment(\.defaultMinListRowHeight, SettingsMetrics.rowHeight)
             // A macOS List insets every cell by its table's intercell spacing (8 pt
             // leading, 9 pt trailing) whatever the row insets say. Undone here, so the
-            // switches line up with "Hide" and with the cards on the Options tab.
+            // switches line up with "Hide" and with the card under the list.
             .padding(.leading, -8)
             .padding(.trailing, -9)
             .frame(
@@ -285,8 +281,8 @@ private struct TipsButton: View {
                 group("Keys") {
                     if let hotkey { tip(hotkey.displayString, "Open CapyBar") }
                     tip("Type or ⌘F", "Search")
-                    tip("← → ↑ ↓", "Choose an icon")
-                    tip("Return", "Open its menu")
+                    tip("← → ↑ ↓", "Move around the panel")
+                    tip("Return", "Open an icon’s menu")
                     tip("Esc", "Clear search / Close")
                 }
                 group("Right-click") {
@@ -294,9 +290,9 @@ private struct TipsButton: View {
                     tip("The capybara", "Show All Icons and more")
                 }
                 VStack(alignment: .leading, spacing: 4) {
-                    note("Tab moves around the panel, Return or Space presses.")
+                    note("Return or Space presses. Tab jumps to the next part.")
                     if hotkey == nil {
-                        note("Set a keyboard shortcut in Options to open CapyBar from any app.")
+                        note("Set a keyboard shortcut in settings to open CapyBar from any app.")
                     }
                 }
             }
@@ -432,41 +428,6 @@ private struct ShortcutRow: View {
     }
 }
 
-/// A segmented control whose segments share the full width. SwiftUI's segmented
-/// Picker on macOS keeps its intrinsic width however much room it gets.
-private struct FullWidthTabs: NSViewRepresentable {
-    let titles: [String]
-    @Binding var selection: Int
-
-    func makeNSView(context: Context) -> NSSegmentedControl {
-        let control = NSSegmentedControl(
-            labels: titles, trackingMode: .selectOne, target: context.coordinator,
-            action: #selector(Coordinator.changed(_:)))
-        control.segmentDistribution = .fillEqually
-        control.controlSize = .small
-        control.setContentHuggingPriority(.defaultLow, for: .horizontal)
-        control.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-        return control
-    }
-
-    func updateNSView(_ control: NSSegmentedControl, context: Context) {
-        context.coordinator.selection = $selection
-        if control.selectedSegment != selection { control.selectedSegment = selection }
-    }
-
-    func sizeThatFits(_ proposal: ProposedViewSize, nsView: NSSegmentedControl, context: Context) -> CGSize? {
-        CGSize(width: proposal.width ?? nsView.intrinsicContentSize.width, height: nsView.intrinsicContentSize.height)
-    }
-
-    func makeCoordinator() -> Coordinator { Coordinator(selection: $selection) }
-
-    @MainActor final class Coordinator: NSObject {
-        var selection: Binding<Int>
-        init(selection: Binding<Int>) { self.selection = selection }
-        @objc func changed(_ sender: NSSegmentedControl) { selection.wrappedValue = sender.selectedSegment }
-    }
-}
-
 /// A rounded box like the grouped forms in System Settings.
 private struct Card<Content: View>: View {
     @ViewBuilder var content: Content
@@ -566,16 +527,14 @@ private enum SettingsMetrics {
     static let switchWidth: CGFloat = 36
     /// Between a section title and its card.
     static let headerSpacing: CGFloat = 6
-    /// Between sections, and around the tabs and the footer.
+    /// Between sections, and above the footer.
     static let sectionSpacing: CGFloat = 16
-    /// Between the tiles at the top of Options.
+    /// Between the option tiles.
     static let tileSpacing: CGFloat = 6
     /// Cards and tiles alike, so the two shapes side by side line up.
     static let cornerRadius: CGFloat = 8
     /// The grey of cards and tiles, as an opacity of the text colour.
     static let cardFill = 0.05
-    /// The tabs' segmented control, for the ring Tab draws around it.
-    static let tabsCornerRadius: CGFloat = 4
 }
 
 /// A section title above a card, small, bold and grey like in the Wi-Fi and Bluetooth
@@ -595,7 +554,7 @@ private struct SectionHeader: View {
 }
 
 extension View {
-    /// Tab's ring around the settings tabs or a tile: 3 pt outside the shape, its corners
+    /// The keyboard's ring around a tile: 3 pt outside the shape, its corners
     /// following the shape's `cornerRadius`.
     func focusRing(_ isShown: Bool, cornerRadius: CGFloat) -> some View {
         overlay {
@@ -608,7 +567,7 @@ extension View {
         }
     }
 
-    /// The settings row Tab and the arrows chose: the accent plate of a selected icon,
+    /// The settings row the keyboard chose: the accent plate of a selected icon,
     /// 2 pt inside the card on every side, its corners following the card's.
     func keyboardFocus(_ isFocused: Bool) -> some View {
         background {
