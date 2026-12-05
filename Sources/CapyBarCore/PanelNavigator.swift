@@ -21,7 +21,8 @@ public struct PanelNavigator: Equatable, Sendable {
         case resume, chooseApps, moveToApplications
         /// Apps and Options: ← → switch.
         case settingsTabs
-        /// The rows of the open settings tab: ↑ ↓ choose one, ⌥↑ ⌥↓ move it.
+        /// The rows of the open settings tab: ↑ ↓ choose one, ⌥↑ ⌥↓ move it. The first
+        /// `tileCount` of them sit side by side: ← → choose between those.
         case settingsRows
     }
 
@@ -102,11 +103,15 @@ public struct PanelNavigator: Equatable, Sendable {
     public private(set) var focus: Zone?
     /// The IDs of the rows in `.settingsRows`, in order; set with `setZones`.
     public private(set) var rows: [String] = []
+    /// How many of `rows`, from the first, sit side by side as tiles above the others.
+    public private(set) var tileCount = 0
     /// The chosen settings row. Kept by ID, so a row added above it or a reorder never
     /// moves the choice to another row.
     public private(set) var rowID: String?
     /// Where the chosen row was, for the next arrow once that row is gone.
     private var lastRow = 0
+    /// The tile ↓ left from, so ↑ from the row under the tiles goes back to it.
+    private var lastTile = 0
     /// Focus left a zone that went away: the next Return or Space must not press
     /// something the user never chose.
     private var lostFocus = false
@@ -130,13 +135,16 @@ public struct PanelNavigator: Equatable, Sendable {
 
     /// The panel's zones changed (a VPN connected, an update came, the icons went): a
     /// zone that left takes the focus with it, and a row that left takes the choice.
-    public mutating func setZones(_ newZones: [Zone], rows newRows: [String] = []) {
+    /// `tileCount`: how many of the rows, from the first, sit side by side.
+    public mutating func setZones(_ newZones: [Zone], rows newRows: [String] = [], tileCount newTileCount: Int = 0) {
         zones = newZones
         if let focus, !newZones.contains(focus) {
             self.focus = nil
             if focus != .icons { lostFocus = true }
         }
         rows = newRows
+        tileCount = min(max(0, newTileCount), newRows.count)
+        if lastTile >= tileCount { lastTile = 0 }
         if let row { lastRow = row } else { rowID = nil }
     }
 
@@ -144,6 +152,7 @@ public struct PanelNavigator: Equatable, Sendable {
     public mutating func clearRow() {
         rowID = nil
         lastRow = 0
+        lastTile = 0
     }
 
     /// The panel's icons changed (an app quit, a scan finished): keep the query and,
@@ -259,14 +268,14 @@ public struct PanelNavigator: Equatable, Sendable {
         case (_, .returnKey), (_, .text(" ")): return .activate(focus)
         case (.settingsTabs, .left): return .switchTab(by: -1)
         case (.settingsTabs, .right): return .switchTab(by: 1)
-        case (.settingsRows, .up), (.settingsRows, .down):
+        case (.settingsRows, .up), (.settingsRows, .down), (.settingsRows, .left), (.settingsRows, .right):
             guard !rows.isEmpty else { return .handled }
             // The first arrow only shows where the choice is.
             guard let row else {
                 chooseRow(lastRow)
                 return .handled
             }
-            chooseRow(row + (key == .up ? -1 : 1))
+            if let next = nextRow(from: row, for: key) { chooseRow(next) }
             return .handled
         case (.settingsRows, .moveItemUp), (.settingsRows, .moveItemDown):
             guard let row else { return .handled }
@@ -302,6 +311,26 @@ public struct PanelNavigator: Equatable, Sendable {
         let index = min(max(0, index), rows.count - 1)
         rowID = rows[index]
         lastRow = index
+        if index < tileCount { lastTile = index }
+    }
+
+    /// Where an arrow goes from `row`, by where things are drawn; nil: it stays. On the
+    /// tiles ← → step between them and ↓ goes to the first row under them. Under them
+    /// ↑ ↓ step a row, and ↑ from the first row goes back to the tile ↓ left. ← → do
+    /// nothing there, as in a list.
+    private func nextRow(from row: Int, for key: Key) -> Int? {
+        let isTile = row < tileCount
+        switch key {
+        case .left: return isTile && row > 0 ? row - 1 : nil
+        case .right: return isTile && row + 1 < tileCount ? row + 1 : nil
+        case .up:
+            if isTile { return nil }
+            return row == tileCount && tileCount > 0 ? lastTile : row - 1
+        case .down:
+            if isTile { return tileCount < rows.count ? tileCount : nil }
+            return row + 1
+        default: return nil
+        }
     }
 
     private static func isPrintable(_ character: Character) -> Bool {

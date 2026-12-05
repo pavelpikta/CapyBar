@@ -137,9 +137,13 @@ final class CubbyController {
 
     /// The Options tab's rows, in the order drawn, for the keyboard.
     enum OptionRow: String, CaseIterable {
-        case hideNewApps, showsNotRunningApps, shortcut, vpnStatus, openAtLogin, checksForUpdates
+        /// The tiles, left to right, then the card's rows.
+        case hideNewApps, vpnStatus, checksForUpdates, shortcut, showsNotRunningApps, openAtLogin
         /// The link to Login Items, only while macOS waits for the user's approval.
         case loginApproval
+
+        /// The tiles at the top, which `allCases` lists first.
+        static let tiles: [OptionRow] = [.hideNewApps, .vpnStatus, .checksForUpdates]
     }
 
     /// The zone Tab chose, while the panel still shows it. The navigator hears of a zone
@@ -202,13 +206,19 @@ final class CubbyController {
         }
     }
 
+    /// How many of `settingsRows`, from the first, are tiles side by side.
+    private var settingsTiles: Int {
+        assert(OptionRow.allCases.starts(with: OptionRow.tiles), "The tiles come first in OptionRow")
+        return settingsTab == .options ? OptionRow.tiles.count : 0
+    }
+
     /// A key-down while the panel is open, already translated (`PanelKeyRoute`). Returns
     /// what the panel must do; `.ignored` lets the event go on to the system. Escape
     /// always closes.
     /// `isRepeat`: the key is held down (`PanelNavigator.handle`).
     func handlePanelKey(_ route: PanelKeyRoute, isRepeat: Bool = false) -> PanelNavigator.Effect {
         guard isReady else { return route == .key(.escape) ? .close : .ignored }
-        navigator.setZones(panelZones, rows: settingsRows)
+        navigator.setZones(panelZones, rows: settingsRows, tileCount: settingsTiles)
         if !hasIconKeys {
             // Without icons there is no search: only Tab, Escape and the keys that work
             // where Tab went.

@@ -303,6 +303,7 @@ func keyboardTests() {
         _ = nav.handle(.down)
         _ = nav.handle(.down)
         check(nav.row == 2 && nav.rowID == "c", "↓ stops at the last row")
+        check(nav.handle(.left) == .handled && nav.row == 2, "← in a list does nothing")
         check(nav.handle(.text(" ")) == .activate(.settingsRows), "Space presses the row")
         check(nav.handle(.moveItemUp) == .moveRow(2, by: -1), "⌥↑ asks to move the row up")
         check(nav.handle(.moveItemDown) == .moveRow(2, by: 1), "⌥↓ asks to move it down")
@@ -325,6 +326,43 @@ func keyboardTests() {
         check(nav.row == nil, "a closed panel forgets the row")
         var icons = navigator()
         check(icons.handle(.moveItemUp) == .ignored, "⌥↑ on the icons is not ours")
+    }
+
+    section("Keyboard: tiles side by side above the rows")
+    do {
+        var nav = navigator()
+        // Three tiles in a row, then a card of two rows, like the Options tab.
+        nav.setZones(
+            [.icons, .settings, .settingsTabs, .settingsRows], rows: ["t1", "t2", "t3", "r1", "r2"], tileCount: 3)
+        _ = nav.handle(.backTab)
+        check(nav.rowID == "t1", "arriving at the rows chooses the first tile")
+        check(nav.handle(.left) == .handled && nav.rowID == "t1", "← stops at the first tile")
+        check(nav.handle(.up) == .handled && nav.rowID == "t1", "↑ on a tile stays")
+        _ = nav.handle(.right)
+        check(nav.rowID == "t2", "→ the next tile")
+        _ = nav.handle(.right)
+        check(nav.handle(.right) == .handled && nav.rowID == "t3", "→ stops at the last tile, not on the row under it")
+        _ = nav.handle(.left)
+        check(nav.handle(.down) == .handled && nav.rowID == "r1", "↓ from a tile: the first row under the tiles")
+        check(nav.handle(.right) == .handled && nav.rowID == "r1", "→ on a row does nothing")
+        _ = nav.handle(.down)
+        check(nav.rowID == "r2", "↓ under the tiles steps a row")
+        _ = nav.handle(.up)
+        check(nav.handle(.up) == .handled && nav.rowID == "t2", "↑ from the first row: back to the tile ↓ left")
+        nav.clearRow()
+        _ = nav.handle(.down)
+        _ = nav.handle(.down)
+        _ = nav.handle(.up)
+        check(nav.rowID == "t1", "after another tab, ↑ goes back to the first tile")
+
+        var onlyTiles = navigator()
+        onlyTiles.setZones([.settingsTabs, .settingsRows], rows: ["t1", "t2"], tileCount: 2)
+        _ = onlyTiles.handle(.tab)
+        _ = onlyTiles.handle(.tab)
+        check(onlyTiles.handle(.down) == .handled && onlyTiles.rowID == "t1", "nothing under the tiles: ↓ stays")
+        var tooMany = navigator()
+        tooMany.setZones([.settingsRows], rows: ["a"], tileCount: 5)
+        check(tooMany.tileCount == 1, "never more tiles than rows")
     }
 
     section("Keyboard: the gear comes right after the icons")
