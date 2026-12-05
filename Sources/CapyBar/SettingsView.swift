@@ -290,7 +290,7 @@ private struct TipsButton: View {
                     tip("The capybara", "Show All Icons and more")
                 }
                 VStack(alignment: .leading, spacing: 4) {
-                    note("Return or Space presses. Tab jumps to the next part.")
+                    note("Return or Space presses. Tab finishes the name you’re typing, then jumps to the next part.")
                     if hotkey == nil {
                         note("Set a keyboard shortcut in settings to open CapyBar from any app.")
                     }

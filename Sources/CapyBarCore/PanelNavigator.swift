@@ -128,6 +128,17 @@ public struct PanelNavigator: Equatable, Sendable {
 
     public var isSearching: Bool { !query.isEmpty }
 
+    /// The rest of the selected icon's title after the query, shown in grey after the
+    /// caret: what Return opens. Only while the keys work on the icons, and only when that
+    /// title starts with the query. Shown the way Tab writes it (`fieldText`).
+    public var completion: String? {
+        guard isSearching, isOnIcons, let index = selectedIndex,
+            let rest = PanelSearch.completion(of: query, in: titles[index]).map(Self.fieldText),
+            !rest.isEmpty
+        else { return nil }
+        return rest
+    }
+
     /// The arrows, typing and Return work on the icons.
     public var isOnIcons: Bool { focus == nil || focus == .icons }
 
@@ -228,7 +239,16 @@ public struct PanelNavigator: Equatable, Sendable {
     private mutating func handleKey(_ key: Key) -> Effect {
         if let effect = handleOutsideIcons(key) { return effect }
         switch key {
-        case .tab: return moveFocus(by: 1)
+        case .tab:
+            // The grey rest first, as in Terminal: the next Tab moves on. The field then
+            // holds the name as the icon spells it, whole even past `maxQueryLength`, so
+            // nothing is left in grey and the next Tab never gets stuck filling.
+            guard completion != nil, let index = selectedIndex else { return moveFocus(by: 1) }
+            let name = Self.fieldText(titles[index].drop { $0.isWhitespace })
+            guard name != query else { return moveFocus(by: 1) }
+            query = name
+            refilter(keeping: titles[index])
+            return .handled
         case .backTab: return moveFocus(by: -1)
         case .moveItemUp, .moveItemDown: return .ignored
         case .text(let text):
@@ -362,6 +382,12 @@ public struct PanelNavigator: Equatable, Sendable {
             return row + 1 < rows.count ? row + 1 : nil
         default: return nil
         }
+    }
+
+    /// A name as the search field shows it: a line break or tab becomes a space, so the
+    /// words stay apart and still match; other control characters are left out.
+    private static func fieldText(_ text: some StringProtocol) -> String {
+        String(text.compactMap { isPrintable($0) ? $0 : ($0.isWhitespace ? " " : nil) })
     }
 
     private static func isPrintable(_ character: Character) -> Bool {

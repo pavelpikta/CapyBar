@@ -64,7 +64,7 @@ Too many menu bar icons, or some stuck behind the notch? CapyBar hides the ones 
       <p></p>
       <p><img src="docs/keyboard.gif" width="380" alt="The shortcut opens the panel with the search field ready. The arrow keys move between hidden icons. Typing “slack” narrows the panel down to Slack."></p>
       <h3>Find any icon from the keyboard</h3>
-      <p>Set a shortcut in settings and CapyBar opens ready to search. Type a name or use the arrow keys, then press <kbd>Return</kbd>.</p>
+      <p>Set a shortcut in settings and CapyBar opens ready to search. Type a name (the rest of it shows in grey, <kbd>Tab</kbd> fills it in) or use the arrow keys, then press <kbd>Return</kbd>.</p>
       <p></p>
     </td>
     <td width="50%" valign="top" align="center">

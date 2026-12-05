@@ -496,15 +496,27 @@ private struct SearchField: View {
                 Image(systemName: "magnifyingglass")
                     .foregroundStyle(.secondary)
                     .accessibilityHidden(true)
-                HStack(spacing: 1) {
+                HStack(spacing: 0) {
                     if !query.isEmpty {
                         Text(query)
                             .lineLimit(1)
                             .truncationMode(.head)
+                            // What was typed stays whole; the grey rest gives way first.
+                            .layoutPriority(1)
                     }
+                    // Next to the grey rest the caret takes no room and sits on the seam,
+                    // so the name reads as one word and no gap looks like a typed space.
                     Caret(since: lastEdit, isActive: !controller.isRecordingHotkey)
+                        .frame(width: completion == nil ? Caret.slot : 0)
                     if query.isEmpty {
                         Text("Search").foregroundStyle(.tertiary)
+                    } else if let completion {
+                        // The rest of the selected icon's name, like Safari's address bar.
+                        Text(completion)
+                            .foregroundStyle(.tertiary)
+                            .lineLimit(1)
+                            .truncationMode(.tail)
+                            .accessibilityHidden(true)
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -536,6 +548,7 @@ private struct SearchField: View {
     }
 
     private var query: String { controller.navigator.query }
+    private var completion: String? { query.isEmpty ? nil : controller.navigator.completion }
     @State private var lastEdit = Date()
 }
 
@@ -563,10 +576,14 @@ private struct Caret: View {
         }
     }
 
+    private static let width: CGFloat = 1.5
+    /// The room the caret takes between two texts: itself and a point on each side.
+    static let slot = width + 2
+
     private func bar(isOn: Bool) -> some View {
         Rectangle()
             .fill(Color.accentColor)
-            .frame(width: 1.5, height: 15)
+            .frame(width: Self.width, height: 15)
             .opacity(isOn ? 1 : 0)
             .accessibilityHidden(true)
     }
