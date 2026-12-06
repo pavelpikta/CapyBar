@@ -24,7 +24,9 @@ While hiding is on, CapyBar holds a press on the clock back with an event tap (A
 
 The clock counts over the whole height of the menu bar, and its frame is read again whenever its text changes (MenuBarAgent reports this through Accessibility), so a wider date or time never leaves part of it unclickable. A restarted MenuBarAgent draws a new clock about half a second after the old one goes, so CapyBar looks for it a few more times (for up to 16 s) until it finds it.
 
-Hidden icons show while Notification Center is open, as they would without CapyBar. A click left of its panel hides them again at once, so the bar changes while the panel slides out. A click on the clock closes the panel, and a second one soon after reopens it without hiding in between. A click on another icon in the bar keeps the icons until its menu closes. Other ways of closing (Escape, a swipe) are noticed by reading the window list every 50 ms while the panel is open. After 10 minutes CapyBar hides again in any case. A press is never held longer than 1.5 s, and the tap goes away the moment Accessibility is revoked.
+Hidden icons show while Notification Center is open, as they would without CapyBar. A click left of its panel hides them again at once, so the bar changes while the panel slides out. A click on the clock closes the panel, and a second one soon after reopens it without hiding in between. A click on another icon in the bar keeps the icons until its menu closes. Other ways of closing (Escape, a swipe) are noticed by reading the window list every 50 ms while the panel is open. After 10 minutes CapyBar hides again in any case. A press is never held longer than 1.5 s.
+
+The tap is up only while the pointer is over the menu bar or just below it, or while a press is held. A tap that outlives the Accessibility grant would make macOS refuse every click it passes on, and a running app can't tell reliably that the grant is gone: `AXIsProcessTrusted()` answers from a cache that a quick flip of the switch or `tccutil reset` can leave on the old answer. Scoped like this, moving the pointer away from the bar takes the tap down whatever that answer says, and macOS checks the real grant each time a new tap is made. CapyBar follows the pointer with a second, listen-only tap on its own thread. It can't hold or change a click, Accessibility covers it, and it costs less than half of what AppKit's global mouse monitor did, because a move never wakes the main thread. Without the grant macOS refuses it, and the clicks tap never goes up either. While Notification Center is open, a click left of its panel is learnt from the same tap. A tap macOS turns off is never turned back on, only replaced by a new one.
 
 ## Camera and microphone
 
@@ -38,7 +40,7 @@ Apple's public `AVCaptureDevice.showSystemUserInterface(_:)` opens nothing for a
 
 The shortcut you record is registered with Carbon's `RegisterEventHotKey`, which delivers only that one combination: no Input Monitoring or Accessibility permission, and no other keystroke is ever seen. While the panel is open, CapyBar reads only its own key presses.
 
-Search matches the names in the panel, ignoring case and accents: prefix first, then word starts, then initials ("im" for iStat Menus), then anywhere.
+Search matches the names in the panel, ignoring case and accents: prefix first, then word starts, then initials ("im" for iStat Menus), then anywhere. When the selected name starts with what you typed, the rest of it shows in grey after the caret, so you see what Return opens. Tab fills it in; with nothing left to fill, Tab moves on to the next part of the panel.
 
 ## Private API safety
 

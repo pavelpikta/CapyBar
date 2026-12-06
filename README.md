@@ -5,8 +5,8 @@
 <h1 align="center">CapyBar</h1>
 
 <p align="center">
-  Lightweight menu bar manager for <b>macOS 27</b>.<br>
-  Free and open source.
+  Hide the menu bar icons you don't need.<br>
+  Easy, free and open source. Made for <b>macOS 27</b>.
 </p>
 
 <p align="center">
@@ -16,6 +16,8 @@
       <img src="docs/download-light.svg" height="56" alt="Download CapyBar for macOS">
     </picture>
   </a>
+  <br>
+  <sub>0.5 MB. Smaller than the GIF below.</sub>
 </p>
 
 <p align="center">
@@ -31,64 +33,62 @@
   <a href="#faq">FAQ</a>
 </p>
 
-Too many menu bar icons, or some stuck behind the notch? CapyBar hides the ones you pick and keeps them one click away, under the capybara.
+<p align="center">
+  <img src="docs/demo.gif" width="480" alt="Switching on apps in CapyBar's settings removes their icons from the menu bar. Clicking the capybara shows them in a panel.">
+</p>
 
-- **Light and native.** Built in Swift with no third-party code. Uses no CPU while idle.
-- **Private.** No analytics, no accounts. Goes online only to check for updates, if you allow it.
-- **One permission.** Accessibility only. No Screen Recording, no Input Monitoring.
-- **Nothing gets stuck.** Quit CapyBar and every icon is back.
-- **Stays put.** Icons stay hidden after sleep, restarts and app updates.
-- **The clock still works.** Click it and Notification Center opens, as always.
+CapyBar removes the icons of the apps you choose from the menu bar. Click the capybara to see them and use them like before. With fewer icons, the ones hidden behind the notch fit again.
 
 ## Features
 
+- **Hide the icons you pick.** Switch an app on and its icon leaves the menu bar. Switch it off to bring the icon back.
+- **Open them from the panel.** Click the capybara, then an icon, and its menu opens.
+- **Find an icon from the keyboard.** Set a shortcut, type a few letters, press <kbd>Return</kbd>.
+- **See your VPN.** The capybara wears a small shield while a VPN is on.
+- **Know when the mic or camera is on.** An orange or green dot shows on the capybara.
+- **The clock still works.** Click it and Notification Center opens.
+
 <table>
   <tr>
-    <td width="50%" valign="top" align="center">
-      <p></p>
-      <p><img src="docs/demo.gif" width="380" alt="Switching on apps in CapyBar's settings removes their icons from the menu bar. Clicking the capybara shows them in a panel."></p>
-      <h3>Hide the icons you pick</h3>
-      <p>Switch on an app and its icon leaves the menu bar. It waits in the panel under the capybara.</p>
-      <p></p>
-    </td>
-    <td width="50%" valign="top" align="center">
-      <p></p>
-      <p><img src="docs/keyboard-settings.gif" width="380" alt="Tab moves from the icons to the settings. The arrow keys pick a row on the Options tab and Space turns VPN status off. On the Apps tab Space hides and shows apps. Typing “cl” finds Claude."></p>
-      <h3>Change settings without the mouse</h3>
-      <p>Press <kbd>Tab</kbd> to jump to the settings. Pick a row with the arrow keys and turn it on or off with <kbd>Space</kbd>. <kbd>⌥</kbd><kbd>↑</kbd> and <kbd>⌥</kbd><kbd>↓</kbd> change the order of apps.</p>
-      <p></p>
+    <td width="55%" align="center"><br><img src="docs/keyboard.gif" width="100%" alt="The shortcut opens the panel with the search field ready. Typing “sl” shows the rest of “Slack” in grey, Tab fills it in, and Slack is the only icon left."><br><br></td>
+    <td width="45%" valign="middle">
+      <h3>Search from the keyboard</h3>
+      <p>Set a shortcut, type a name, <kbd>Tab</kbd> fills in the rest, <kbd>Return</kbd> opens its menu.</p>
     </td>
   </tr>
   <tr>
-    <td width="50%" valign="top" align="center">
-      <p></p>
-      <p><img src="docs/keyboard.gif" width="380" alt="The shortcut opens the panel with the search field ready. The arrow keys move between hidden icons. Typing “slack” narrows the panel down to Slack."></p>
-      <h3>Find any icon from the keyboard</h3>
-      <p>Set a shortcut in Options and CapyBar opens ready to search. Type a name or use the arrow keys, then press <kbd>Return</kbd>.</p>
-      <p></p>
-    </td>
-    <td width="50%" valign="top" align="center">
-      <p></p>
-      <p><img src="docs/vpn.png" width="380" alt="The capybara wears a shield. The panel shows the connected VPN under the hidden icons."></p>
-      <h3>See your VPN at a glance</h3>
-      <p>When a VPN is on, the capybara wears a small shield. The VPN sits under the hidden icons in the panel, even if its own icon is hidden.</p>
-      <p></p>
+    <td width="55%" align="center"><br><img src="docs/vpn.png" width="100%" alt="The capybara wears a shield. The panel shows the connected VPN under the hidden icons."><br><br></td>
+    <td width="45%" valign="middle">
+      <h3>VPN status</h3>
+      <p>The capybara wears a shield while a VPN is on. The VPN stays in the panel, even with its own icon hidden.</p>
     </td>
   </tr>
   <tr>
-    <td colspan="2" valign="top" align="center">
-      <p></p>
-      <p><img src="docs/camera.png" width="380" alt="A green dot sits on the capybara. The panel shows a Camera and Microphone row, In Use, under the hidden icons."></p>
-      <h3>Know when the mic or camera is on</h3>
-      <p>The capybara shows an orange dot while an app uses the microphone, a green one for the camera. Click the row in the panel to open macOS's menu for video effects and Mic Mode.</p>
-      <p></p>
+    <td width="55%" align="center"><br><img src="docs/camera.png" width="100%" alt="A green dot sits on the capybara. The panel shows a Camera and Microphone row, In Use, under the hidden icons."><br><br></td>
+    <td width="45%" valign="middle">
+      <h3>Mic and camera in use</h3>
+      <p>An orange dot for the microphone, a green one for the camera. Click the row for video effects and Mic Mode.</p>
+    </td>
+  </tr>
+  <tr>
+    <td width="55%" align="center"><br><img src="docs/keyboard-settings.gif" width="100%" alt="The arrow keys reach the gear and open the settings. Space hides Tot, Option-Up moves it up the list, Tab goes to the options and Space turns VPN status off and on."><br><br></td>
+    <td width="45%" valign="middle">
+      <h3>Set it up without the mouse</h3>
+      <p>The arrow keys go down into the settings, <kbd>Space</kbd> switches a row, <kbd>Tab</kbd> jumps to the next part. <kbd>⌥</kbd><kbd>↑</kbd> <kbd>⌥</kbd><kbd>↓</kbd> reorder apps.</p>
     </td>
   </tr>
 </table>
 
+## Good to know
+
+- **Light.** Native Swift with no third-party code. Uses no CPU while idle.
+- **One permission.** Accessibility only. No Screen Recording, no Input Monitoring.
+- **Private.** No analytics, no accounts. Goes online only to check for updates, if you allow it.
+- **Safe to quit.** Quit CapyBar and every icon comes back. Hidden icons stay hidden after sleep, restarts and app updates.
+
 ## Install
 
-1. [Download CapyBar](https://github.com/stepn1k/CapyBar/releases/latest/download/CapyBar.zip) and open it.
+1. [Download CapyBar](https://github.com/stepn1k/CapyBar/releases/latest/download/CapyBar.zip) and open it. It needs macOS 27.
 2. Allow Accessibility when asked.
 3. Pick the apps to hide.
 
@@ -101,7 +101,7 @@ brew install --cask stepn1k/capybar/capybar
 
 `brew upgrade --cask capybar` updates it.
 
-Like CapyBar? A ⭐ on GitHub helps others find it.
+If CapyBar is useful to you, give it a ⭐ on GitHub. It helps others find it.
 
 ## FAQ
 

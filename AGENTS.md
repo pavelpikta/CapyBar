@@ -36,7 +36,7 @@ scripts/bundle.sh                                                            # b
 | Install location, moving into /Applications | `CapyBarCore/InstallLocation.swift`, `CapyBar/AppMover.swift` |
 | Updates, login item, uninstall | `CapyBarCore/UpdateCheck.swift`, `CapyBar/Updater.swift`, `LoginItem.swift`, `Uninstaller.swift` |
 | Tests | `CapyBarTests/<Area>Tests.swift`. List new test functions in `suites` in `CapyBarTests/main.swift` (the full run fails if one is missing); throwaway settings via `withTestDefaults`, time via `ManualClock` |
-| Build, CI, releases | `scripts/bundle.sh`, `scripts/next-version.sh`, `.github/workflows/` ([details](CONTRIBUTING.md#releases)) |
+| Build, CI, releases | `scripts/bundle.sh`, `scripts/next-version.sh`, `.github/workflows/` (the steps are explained in comments in `release.yml`) |
 | App icon | `scripts/make-icon.swift` (compresses with `pngquant` if installed) |
 
 `CapyBarCore` contains no UI. Put logic there so it can be tested with fakes. `CapyBar` holds the AppKit/SwiftUI app.
@@ -45,7 +45,7 @@ scripts/bundle.sh                                                            # b
 
 - **Fail open.** If CapyBar quits, crashes or hits an error, every icon shows again. Never add a state that can leave icons hidden without CapyBar running.
 - **Private API is checked first.** `MenuBarClientCore` is loaded at runtime and validated before the first call. If it is missing or changed, the feature turns off.
-- **One permission.** Accessibility only. No Screen Recording, no Input Monitoring. The global shortcut uses Carbon `RegisterEventHotKey`, which sees only its own combination. The clock's event tap is an active one (it holds clicks), which Accessibility covers; a listen-only tap would need Input Monitoring.
+- **One permission.** Accessibility only. No Screen Recording, no Input Monitoring. The global shortcut uses Carbon `RegisterEventHotKey`, which sees only its own combination. The clock's taps, the active one that holds clicks and the listen-only one that follows the pointer, are both covered by Accessibility.
 - **No network** except the opt-in update check (`version.json` from the latest GitHub release). No analytics, no accounts.
 - **Event-driven.** No repeating timers. React to app launches, wake, MenuBarAgent restarts and user actions. The one exception is short polling while something the user opened is on screen (an icon's menu, Notification Center from the clock), which stops by itself.
 - **Runs only from `/Applications`.** MenuBarAgent resolves bundle IDs through LaunchServices.
@@ -62,7 +62,7 @@ scripts/bundle.sh                                                            # b
    - re-hiding after events: `docs/RELIABILITY.md`, plus `scripts/check-reliability.sh agent` on a real Mac
    - permissions, network or stored data: `SECURITY.md`
 3. Write commit subjects for users ("Search hidden icons", not "Add PanelSearch"), one change per commit: they become the release notes ([releases](CONTRIBUTING.md#releases)).
-4. For a new feature, raise `CFBundleShortVersionString` in `Resources/Info.plist` to the next minor; otherwise the push to `main` releases the next patch.
+4. Maintainer only (outside pull requests leave the version alone): for a new feature, raise `CFBundleShortVersionString` in `Resources/Info.plist` to the next minor; otherwise the push to `main` releases the next patch.
 
 ## Gotchas
 
@@ -72,3 +72,5 @@ scripts/bundle.sh                                                            # b
 - Log lines carrying an `[event=…]` marker (`LogEvent`) are read by `scripts/check-reliability.sh`: keep the marker when rewording them.
 - Logs: `log show --info --last 30m --predicate 'subsystem == "app.capybar.CapyBar" AND process == "CapyBar"'`. Settings live in `defaults read app.capybar.CapyBar`.
 - Hold Option while launching to start with every icon visible.
+- Released builds have no symbol names. Each release carries `CapyBar-dSYM.zip` with the symbols of that exact build: unzip it and read a crash report's addresses with `atos -o CapyBar.app.dSYM -arch arm64 -l <load address> <address>`, or keep it next to the report and Console symbolicates it.
+- Local testing: `CAPYBAR_SIGN_IDENTITY=-` forces an ad-hoc signature; `CAPYBAR_VERSION=0.0.1` builds an old version, so the update check offers the latest release.

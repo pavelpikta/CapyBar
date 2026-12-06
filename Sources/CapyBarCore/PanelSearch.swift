@@ -20,6 +20,33 @@ public enum PanelSearch {
         return scored.sorted { ($0.score, $0.index) < ($1.score, $1.index) }.map(\.index)
     }
 
+    /// The rest of `title` after `query`, when the title starts with what was typed: the
+    /// search field shows it in grey after the caret, so the selected icon has a name.
+    /// Matched the way `matches` matches (case, accents, width and runs of spaces are
+    /// ignored); the rest keeps the title's own spelling. Nil when the title doesn't start
+    /// with the query, or nothing of it is left.
+    public static func completion(of query: String, in title: String) -> String? {
+        var typed = query.drop { $0.isWhitespace }
+        var rest = title.drop { $0.isWhitespace }
+        guard !typed.isEmpty else { return nil }
+        while let next = typed.first {
+            if next.isWhitespace {
+                guard rest.first?.isWhitespace == true else { return nil }
+                typed = typed.drop { $0.isWhitespace }
+                rest = rest.drop { $0.isWhitespace }
+            } else {
+                guard let letter = rest.first, fold(letter) == fold(next) else { return nil }
+                typed = typed.dropFirst()
+                rest = rest.dropFirst()
+            }
+        }
+        return rest.isEmpty ? nil : String(rest)
+    }
+
+    private static func fold(_ character: Character) -> String {
+        String(character).folding(options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive], locale: nil)
+    }
+
     static func normalize(_ text: String) -> String {
         text.folding(options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive], locale: nil)
             .split(whereSeparator: \.isWhitespace)

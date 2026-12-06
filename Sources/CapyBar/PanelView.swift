@@ -59,11 +59,21 @@ struct PanelView: View {
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
-                if controller.canMoveToApplications {
-                    Button("Move to Applications") { controller.moveToApplications() }
-                        .controlSize(.small)
-                        .keyboardFocus(controller.panelFocus == .moveToApplications)
-                        .help("Move CapyBar into the Applications folder and open it again from there")
+                if controller.canMoveToApplications, let message = controller.installMessage {
+                    // Centred, the reason above the way out, like the Accessibility notice.
+                    VStack(spacing: 8) {
+                        Text(message)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .multilineTextAlignment(.center)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Button("Move to Applications") { controller.moveToApplications() }
+                            .controlSize(.small)
+                            .keyboardFocus(controller.panelFocus == .moveToApplications)
+                            .help("Move CapyBar into the Applications folder and open it again from there")
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 4)
                 }
                 if controller.showsSettings {
                     Divider()
@@ -85,8 +95,11 @@ struct PanelView: View {
     }
 
     private var lines: [String] {
-        let problems = [controller.installMessage, controller.hidingProblem].compactMap { $0 }
-        return problems + controller.notes.lines.filter { !problems.contains($0) }
+        // With the move on offer, its row carries the install message.
+        let install = controller.canMoveToApplications ? nil : controller.installMessage
+        let problems = [install, controller.hidingProblem].compactMap { $0 }
+        return problems
+            + controller.notes.lines.filter { !problems.contains($0) && $0 != controller.installMessage }
     }
 
     private var isSearchFieldShown: Bool {
@@ -116,16 +129,16 @@ struct PanelView: View {
     @ViewBuilder private var readyContent: some View {
         if controller.isPaused {
             // The way back sits right here; the way in is a secondary switch in settings.
-            VStack(alignment: .leading, spacing: 6) {
-                Text("All icons are back in the menu bar until you hide them again.")
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .alignedWithGear()
+            // One row, as tall as a row of icons, like "Choose Apps…" in an empty cubby.
+            HStack(spacing: PanelMetrics.gearSpacing) {
+                Text("All icons are showing.").foregroundStyle(.secondary)
+                Spacer(minLength: 0)
                 Button("Hide Again") { controller.isPaused = false }
                     .controlSize(.small)
                     .keyboardFocus(controller.panelFocus == .resume)
                     .help("Hide the icons in CapyBar again")
             }
+            .frame(minHeight: PanelMetrics.cell)
         } else if controller.panelEntries.isEmpty {
             EmptyCubby(controller: controller)
         } else {
@@ -172,7 +185,7 @@ private struct GearButton: View {
         }
     }
 
-    /// Tab chose the gear: Return or Space opens or closes settings.
+    /// The keyboard chose the gear: Return or Space opens or closes settings.
     private var isFocused: Bool { controller.panelFocus == .settings }
 }
 
@@ -496,15 +509,27 @@ private struct SearchField: View {
                 Image(systemName: "magnifyingglass")
                     .foregroundStyle(.secondary)
                     .accessibilityHidden(true)
-                HStack(spacing: 1) {
+                HStack(spacing: 0) {
                     if !query.isEmpty {
                         Text(query)
                             .lineLimit(1)
                             .truncationMode(.head)
+                            // What was typed stays whole; the grey rest gives way first.
+                            .layoutPriority(1)
                     }
+                    // Next to the grey rest the caret takes no room and sits on the seam,
+                    // so the name reads as one word and no gap looks like a typed space.
                     Caret(since: lastEdit, isActive: !controller.isRecordingHotkey)
+                        .frame(width: completion == nil ? Caret.slot : 0)
                     if query.isEmpty {
                         Text("Search").foregroundStyle(.tertiary)
+                    } else if let completion {
+                        // The rest of the selected icon's name, like Safari's address bar.
+                        Text(completion)
+                            .foregroundStyle(.tertiary)
+                            .lineLimit(1)
+                            .truncationMode(.tail)
+                            .accessibilityHidden(true)
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -536,6 +561,7 @@ private struct SearchField: View {
     }
 
     private var query: String { controller.navigator.query }
+    private var completion: String? { query.isEmpty ? nil : controller.navigator.completion }
     @State private var lastEdit = Date()
 }
 
@@ -563,10 +589,14 @@ private struct Caret: View {
         }
     }
 
+    private static let width: CGFloat = 1.5
+    /// The room the caret takes between two texts: itself and a point on each side.
+    static let slot = width + 2
+
     private func bar(isOn: Bool) -> some View {
         Rectangle()
             .fill(Color.accentColor)
-            .frame(width: 1.5, height: 15)
+            .frame(width: Self.width, height: 15)
             .opacity(isOn ? 1 : 0)
             .accessibilityHidden(true)
     }

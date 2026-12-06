@@ -11,6 +11,7 @@ Hidden icons must stay hidden through the things a Mac does every day. CapyBar's
 | Switching back from another user, unlocking | Same | Resends 1 s after the session is active |
 | Restart and login | CapyBar can start before MenuBarAgent accepts requests | A refused or unanswered request is retried |
 | A hidden app updates and relaunches | Nothing: apps are hidden by bundle ID | Hidden again the moment it launches; the allowlist doesn't change, so the bar isn't re-laid out |
+| Accessibility taken away while CapyBar runs | Nothing, but the clock's click tap must not outlive the grant: macOS would refuse every click it passes on | The tap is up only while the pointer is over the menu bar, so moving away takes it down; every new tap is checked by macOS against the real grant |
 | Any request refused or unanswered (3 s) | Every icon is shown (fail-open) | Retries |
 | A click on the clock | CapyBar itself, while Notification Center is open, so macOS takes the click | Sends it again when Notification Center (and any menu opened from the bar meanwhile) closes, or if nothing opened; after 10 minutes at most. Other resends wait for it |
 | A click on the camera and microphone row | CapyBar itself, while macOS's camera and microphone menu is open, so MenuBarAgent draws the pill it opens from | Sends it again when the menu closes, or at once if the pill or the menu doesn't show up; after 10 minutes at most. Other resends wait for it |

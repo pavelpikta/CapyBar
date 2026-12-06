@@ -203,6 +203,23 @@ private func clockGateTests() {
         check(gate.follow(3, key: 1) == .hold(starts: false), "the dropped press's release is swallowed too")
         check(gate.end().isEmpty, "and nothing of it ever goes through")
     }
+    do {
+        // The tap is up only where a click can matter, so one left over after a revoked
+        // grant goes away as soon as the pointer leaves the bar.
+        var gate = makeGate()
+        check(gate.needsTap(pointer: CGPoint(x: 600, y: 12)), "the tap is up over the menu bar")
+        check(gate.needsTap(pointer: CGPoint(x: 600, y: 60)), "and just below it, ready for a quick move")
+        check(!gate.needsTap(pointer: CGPoint(x: 600, y: 500)), "but not over the rest of the screen")
+        check(!gate.needsTap(pointer: nil), "nor when the pointer is unknown")
+        _ = gate.down(1, key: 1, at: onClock, refused: false)
+        check(gate.needsTap(pointer: CGPoint(x: 600, y: 500)), "a held press keeps it up wherever the pointer goes")
+        _ = gate.release()
+        check(!gate.needsTap(pointer: CGPoint(x: 600, y: 500)), "once it went through, the pointer decides again")
+        check(gate.pressWhileOpen(at: CGPoint(x: 400, y: 500)) == .elsewhere, "a press left of the panel is watched")
+        check(gate.pressWhileOpen(at: CGPoint(x: 1300, y: 500)) == nil, "one where the panel may be means nothing")
+        _ = gate.end()
+        check(gate.pressWhileOpen(at: CGPoint(x: 400, y: 500)) == nil, "no session, nothing to watch")
+    }
 }
 
 @MainActor
