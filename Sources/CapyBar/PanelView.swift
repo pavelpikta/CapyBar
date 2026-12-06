@@ -59,11 +59,21 @@ struct PanelView: View {
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
-                if controller.canMoveToApplications {
-                    Button("Move to Applications") { controller.moveToApplications() }
-                        .controlSize(.small)
-                        .keyboardFocus(controller.panelFocus == .moveToApplications)
-                        .help("Move CapyBar into the Applications folder and open it again from there")
+                if controller.canMoveToApplications, let message = controller.installMessage {
+                    // Centred, the reason above the way out, like the Accessibility notice.
+                    VStack(spacing: 8) {
+                        Text(message)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .multilineTextAlignment(.center)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Button("Move to Applications") { controller.moveToApplications() }
+                            .controlSize(.small)
+                            .keyboardFocus(controller.panelFocus == .moveToApplications)
+                            .help("Move CapyBar into the Applications folder and open it again from there")
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 4)
                 }
                 if controller.showsSettings {
                     Divider()
@@ -85,8 +95,11 @@ struct PanelView: View {
     }
 
     private var lines: [String] {
-        let problems = [controller.installMessage, controller.hidingProblem].compactMap { $0 }
-        return problems + controller.notes.lines.filter { !problems.contains($0) }
+        // With the move on offer, its row carries the install message.
+        let install = controller.canMoveToApplications ? nil : controller.installMessage
+        let problems = [install, controller.hidingProblem].compactMap { $0 }
+        return problems
+            + controller.notes.lines.filter { !problems.contains($0) && $0 != controller.installMessage }
     }
 
     private var isSearchFieldShown: Bool {
