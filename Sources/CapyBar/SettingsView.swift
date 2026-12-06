@@ -31,6 +31,9 @@ struct SettingsSection: View {
             }
             .accessibilityElement(children: .contain)
             .accessibilityLabel("Options")
+            // What macOS itself decides about the menu bar and about starting at login,
+            // one click away: the last block, after CapyBar's own options.
+            systemSettings
             HStack {
                 HStack(spacing: 4) {
                     VersionLabel(showsUpdate: false)
@@ -43,6 +46,21 @@ struct SettingsSection: View {
             .padding(.horizontal, SettingsMetrics.inset)
         }
         .controlSize(.small)
+    }
+
+    private var systemSettings: some View {
+        HStack(spacing: SettingsMetrics.tileSpacing) {
+            SystemSettingsButton("Menu Bar", symbol: "switch.2") {
+                controller.openMenuBarSettings()
+            }
+            .focusRing(controller.isFocused(.menuBarSettings), cornerRadius: SettingsMetrics.cornerRadius)
+            .help("Open Menu Bar settings, where macOS shows or hides its own items")
+            SystemSettingsButton("Login Items", symbol: "list.bullet") {
+                LoginItem.openSystemSettings()
+            }
+            .focusRing(controller.isFocused(.loginItemsSettings), cornerRadius: SettingsMetrics.cornerRadius)
+            .help("Open Login Items settings, where macOS lists what starts at login")
+        }
     }
 
     private var moreOptions: some View {
@@ -99,7 +117,7 @@ struct SettingsSection: View {
                     Check for a new version once a day: CapyBar downloads a small file from GitHub \
                     with the newest version number. Nothing about you or your apps is sent.
                     """)
-        case .shortcut, .showsNotRunningApps, .openAtLogin, .loginApproval:
+        case .shortcut, .showsNotRunningApps, .openAtLogin, .loginApproval, .menuBarSettings, .loginItemsSettings:
             EmptyView()
         }
     }
@@ -449,7 +467,6 @@ private struct OptionTile: View {
     let name: String
     let symbol: String
     @Binding var isOn: Bool
-    @State private var isHovered = false
 
     private static let circle: CGFloat = 26
     /// A line of text keeps room under its glyphs, so the bottom inset is a point less
@@ -491,17 +508,9 @@ private struct OptionTile: View {
             .padding(.horizontal, SettingsMetrics.inset)
             .padding(.top, SettingsMetrics.inset)
             .padding(.bottom, Self.bottomInset)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            // A shade darker under the pointer, so the tile reads as something to click.
-            .background(
-                Color.primary.opacity(SettingsMetrics.cardFill + (isHovered ? 0.04 : 0)),
-                in: RoundedRectangle(cornerRadius: SettingsMetrics.cornerRadius)
-            )
-            .contentShape(RoundedRectangle(cornerRadius: SettingsMetrics.cornerRadius))
         }
         .buttonStyle(TileButtonStyle())
         .focusable(false)
-        .onHover { isHovered = $0 }
         // Labelled on the button itself: `.accessibilityElement(children: .ignore)` would
         // put a new element in its place that VoiceOver cannot press.
         .accessibilityLabel(name)
@@ -510,10 +519,27 @@ private struct OptionTile: View {
     }
 }
 
-/// Dims a tile while the mouse is down on it, as a system button does.
+/// The look of a tile: its label on a grey rounded shape as wide as it may grow, a shade
+/// darker under the pointer so it reads as something to click, and dimmed while the
+/// mouse is down on it, as a system button does.
 private struct TileButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label.opacity(configuration.isPressed ? 0.6 : 1)
+        Tile(configuration: configuration)
+    }
+
+    private struct Tile: View {
+        let configuration: Configuration
+        @State private var isHovered = false
+
+        var body: some View {
+            let shape = RoundedRectangle(cornerRadius: SettingsMetrics.cornerRadius)
+            configuration.label
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(Color.primary.opacity(SettingsMetrics.cardFill + (isHovered ? 0.04 : 0)), in: shape)
+                .contentShape(shape)
+                .onHover { isHovered = $0 }
+                .opacity(configuration.isPressed ? 0.6 : 1)
+        }
     }
 }
 
@@ -528,7 +554,7 @@ private enum SettingsMetrics {
     /// Between a section title and its card.
     static let headerSpacing: CGFloat = 6
     /// Between sections, and above the footer.
-    static let sectionSpacing: CGFloat = 16
+    static let sectionSpacing: CGFloat = 14
     /// Between the option tiles.
     static let tileSpacing: CGFloat = 6
     /// Cards and tiles alike, so the two shapes side by side line up.
@@ -550,6 +576,49 @@ private struct SectionHeader: View {
             .foregroundStyle(.secondary)
             .padding(.leading, SettingsMetrics.inset)
             .accessibilityAddTraits(.isHeader)
+    }
+}
+
+/// A button that opens a page of System Settings, shaped like the option tiles: the
+/// page's own icon from the Settings sidebar (a white symbol on grey, as both pages draw
+/// it there; never the accent colour, which on a tile means "on"), its name, and an arrow
+/// that says it leaves CapyBar. Opening System Settings makes no request.
+private struct SystemSettingsButton: View {
+    let name: String
+    let symbol: String
+    let action: () -> Void
+
+    private static let iconSize: CGFloat = 16
+
+    init(_ name: String, symbol: String, action: @escaping () -> Void) {
+        self.name = name
+        self.symbol = symbol
+        self.action = action
+    }
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 6) {
+                Image(systemName: symbol)
+                    .font(.system(size: 9, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .frame(width: Self.iconSize, height: Self.iconSize)
+                    .background(Color(nsColor: .systemGray), in: RoundedRectangle(cornerRadius: 4))
+                Text(name)
+                    .font(.caption)
+                    .lineLimit(1)
+                Spacer(minLength: 4)
+                Image(systemName: "arrow.up.right")
+                    .font(.caption2)
+                    .foregroundStyle(.tertiary)
+            }
+            .padding(.horizontal, SettingsMetrics.inset)
+            .padding(.vertical, 6)
+        }
+        .buttonStyle(TileButtonStyle())
+        .focusable(false)
+        .accessibilityLabel("\(name) settings")
+        .accessibilityAddTraits(.isLink)
     }
 }
 

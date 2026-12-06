@@ -452,7 +452,7 @@ func keyboardTests() {
         check(noApps.focus == .settingsRows && noApps.rowID == "t2", "↓ back: the tile ↑ left, not the first")
         var tooMany = navigator()
         tooMany.setZones([.settingsRows], rows: ["a"], tiles: 0..<5)
-        check(tooMany.tiles == 0..<1, "never more tiles than rows")
+        check(tooMany.tileRows == [0..<1], "never more tiles than rows")
     }
 
     section("Keyboard: tiles between the apps and the card")
@@ -484,6 +484,60 @@ func keyboardTests() {
         _ = nav.handle(.down)
         _ = nav.handle(.up)
         check(nav.rowID == "t2", "and the arrows still come back to it")
+    }
+
+    section("Keyboard: a second row of tiles under the card")
+    do {
+        var nav = navigator()
+        // Like settings: an app, three tiles, a card of two rows, then two buttons side by side.
+        let rows = ["a1", "t1", "t2", "t3", "r1", "r2", "s1", "s2"]
+        nav.setZones([.icons, .settings, .settingsRows], rows: rows, tiles: [1..<4, 6..<8])
+        tabIntoSettings(&nav)
+        for _ in 0..<4 { _ = nav.handle(.down) }
+        check(nav.rowID == "s1", "↓ from the card's last row: the first button")
+        check(nav.handle(.down) == .handled && nav.rowID == "s1", "nothing under the buttons: ↓ stays")
+        check(nav.handle(.left) == .handled && nav.rowID == "s1", "← stops at the first button")
+        _ = nav.handle(.right)
+        check(nav.rowID == "s2", "→ the next button")
+        check(nav.handle(.right) == .handled && nav.rowID == "s2", "→ stops at the last button")
+        _ = nav.handle(.up)
+        check(nav.rowID == "r2", "↑ from a button: the card's last row")
+        _ = nav.handle(.down)
+        check(nav.rowID == "s2", "↓ back: the button ↑ left")
+        _ = nav.handle(.up)
+        _ = nav.handle(.up)
+        _ = nav.handle(.up)
+        check(nav.rowID == "t1", "the tiles above keep their own place")
+        _ = nav.handle(.right)
+        _ = nav.handle(.tab)
+        _ = nav.handle(.tab)
+        check(nav.rowID == "s2", "Tab from the card: the buttons, at the one left")
+        _ = nav.handle(.backTab)
+        _ = nav.handle(.backTab)
+        check(nav.rowID == "t2", "⇧Tab twice: the tiles, at the one left")
+        _ = nav.handle(.backTab)
+        check(nav.rowID == "a1", "⇧Tab again: the apps")
+        nav.setZones([.icons, .settings, .settingsRows], rows: ["a0"] + rows, tiles: [2..<5, 7..<9])
+        check(nav.rowID == "a1", "an app added above: still the same row")
+        for _ in 0..<5 { _ = nav.handle(.down) }
+        check(nav.rowID == "s2", "and the buttons still remember the one left")
+        nav.reset()
+        tabIntoSettings(&nav)
+        for _ in 0..<5 { _ = nav.handle(.down) }
+        check(nav.rowID == "s1", "after the panel closed, the first button again")
+
+        // Two rows of tiles one right under the other.
+        var stacked = navigator()
+        stacked.setZones([.settingsRows], rows: ["t1", "t2", "u1", "u2"], tiles: [0..<2, 2..<4])
+        _ = stacked.handle(.tab)
+        _ = stacked.handle(.right)
+        _ = stacked.handle(.down)
+        check(stacked.rowID == "u1", "↓ from a row of tiles onto another: its first tile")
+        _ = stacked.handle(.right)
+        _ = stacked.handle(.up)
+        check(stacked.rowID == "t2", "↑ back: the tile ↓ left")
+        _ = stacked.handle(.down)
+        check(stacked.rowID == "u2", "↓ again: the tile ↑ left")
     }
 
     section("Keyboard: Tab stops at each part of settings")

@@ -23,7 +23,7 @@ public struct PanelNavigator: Equatable, Sendable {
         /// paused, Choose Apps… while nothing is hidden, Move to Applications.
         case resume, chooseApps, moveToApplications
         /// The rows of the open settings: ↑ ↓ choose one, ⌥↑ ⌥↓ move it. The rows in
-        /// `tiles` sit side by side: ← → choose between those.
+        /// each of `tileRows` sit side by side: ← → choose between those.
         case settingsRows
     }
 
@@ -102,17 +102,17 @@ public struct PanelNavigator: Equatable, Sendable {
     public private(set) var focus: Zone?
     /// The IDs of the rows in `.settingsRows`, in order; set with `setZones`.
     public private(set) var rows: [String] = []
-    /// The positions in `rows` that sit side by side as tiles, between the rows above
-    /// and under them.
-    public private(set) var tiles: Range<Int> = 0..<0
+    /// The rows of tiles, top to bottom: each the positions in `rows` that sit side by
+    /// side, between the rows above and under them.
+    public private(set) var tileRows: [Range<Int>] = []
     /// The chosen settings row. Kept by ID, so a row added above it or a reorder never
     /// moves the choice to another row.
     public private(set) var rowID: String?
     /// Where the chosen row was, for the next arrow once that row is gone.
     private var lastRow = 0
-    /// The tile an arrow left the tiles from, counted from the first tile, so coming back
-    /// from above or under them lands on it again.
-    private var lastTile = 0
+    /// For each of `tileRows`, the tile an arrow left that row from, counted from its
+    /// first tile, so coming back from above or under it lands on it again.
+    private var lastTiles: [Int] = []
     /// Focus left a zone that went away: the next Return or Space must not press
     /// something the user never chose.
     private var lostFocus = false
@@ -147,24 +147,32 @@ public struct PanelNavigator: Equatable, Sendable {
 
     /// The panel's zones changed (a VPN connected, an update came, the icons went): a
     /// zone that left takes the focus with it, and a row that left takes the choice.
-    /// `tiles`: the positions in `rows` that sit side by side.
-    public mutating func setZones(_ newZones: [Zone], rows newRows: [String] = [], tiles newTiles: Range<Int> = 0..<0) {
+    /// `tiles`: the rows of tiles, top to bottom, each the positions in `rows` that sit
+    /// side by side.
+    public mutating func setZones(_ newZones: [Zone], rows newRows: [String] = [], tiles newTiles: [Range<Int>] = []) {
         zones = newZones
         if let focus, !newZones.contains(focus) {
             self.focus = nil
             if focus != .icons { lostFocus = true }
         }
         rows = newRows
-        tiles = newTiles.clamped(to: 0..<newRows.count)
-        if lastTile >= tiles.count { lastTile = 0 }
+        tileRows = newTiles.map { $0.clamped(to: 0..<newRows.count) }.filter { !$0.isEmpty }
+        lastTiles = tileRows.indices.map { index in
+            lastTiles.indices.contains(index) && lastTiles[index] < tileRows[index].count ? lastTiles[index] : 0
+        }
         if let row { lastRow = row } else { rowID = nil }
+    }
+
+    /// One row of tiles.
+    public mutating func setZones(_ newZones: [Zone], rows newRows: [String], tiles newTiles: Range<Int>) {
+        setZones(newZones, rows: newRows, tiles: [newTiles])
     }
 
     /// No row chosen, and the first arrow starts at the top.
     private mutating func clearRow() {
         rowID = nil
         lastRow = 0
-        lastTile = 0
+        lastTiles = lastTiles.map { _ in 0 }
     }
 
     /// The panel's icons changed (an app quit, a scan finished): keep the query and,
@@ -344,42 +352,55 @@ public struct PanelNavigator: Equatable, Sendable {
         return .handled
     }
 
-    /// The parts of settings Tab stops at, top to bottom: the rows above the tiles, the
-    /// tiles, the rows under them. Empty ones are left out.
+    /// The parts of settings Tab stops at, top to bottom: each row of tiles, and the
+    /// rows between them, above them and under them. Empty ones are left out.
     private var rowParts: [Range<Int>] {
-        [0..<tiles.lowerBound, tiles, tiles.upperBound..<rows.count].filter { !$0.isEmpty }
+        var parts: [Range<Int>] = []
+        var start = 0
+        for tiles in tileRows {
+            parts += [start..<max(start, tiles.lowerBound), tiles]
+            start = tiles.upperBound
+        }
+        parts.append(start..<max(start, rows.count))
+        return parts.filter { !$0.isEmpty }
     }
 
-    /// The first row of a part; for the tiles, the one the arrows last left.
+    /// Which of `tileRows` holds the row at `index`; nil when it is not a tile.
+    private func tileRow(of index: Int) -> Int? {
+        tileRows.firstIndex { $0.contains(index) }
+    }
+
+    /// Where arriving at the row at `index` lands: on a row of tiles, the tile the arrows
+    /// last left there.
+    private func landing(at index: Int) -> Int {
+        guard let tileRow = tileRow(of: index) else { return index }
+        return tileRows[tileRow].lowerBound + lastTiles[tileRow]
+    }
+
+    /// The first row of a part; for a row of tiles, the one the arrows last left.
     private mutating func choose(part: Range<Int>) {
-        chooseRow(part == tiles ? tiles.lowerBound + lastTile : part.lowerBound)
+        chooseRow(landing(at: part.lowerBound))
     }
 
     private mutating func chooseRow(_ index: Int) {
         let index = min(max(0, index), rows.count - 1)
         rowID = rows[index]
         lastRow = index
-        if tiles.contains(index) { lastTile = index - tiles.lowerBound }
+        if let tileRow = tileRow(of: index) { lastTiles[tileRow] = index - tileRows[tileRow].lowerBound }
     }
 
-    /// Where an arrow goes from `row`, by where things are drawn; nil: it stays. On the
-    /// tiles ← → step between them, ↑ goes to the row above them and ↓ to the row under
-    /// them. Elsewhere ↑ ↓ step a row, and arriving at the tiles lands on the one the
-    /// arrows last left. ← → do nothing there, as in a list.
+    /// Where an arrow goes from `row`, by where things are drawn; nil: it stays. On a row
+    /// of tiles ← → step between them, ↑ goes to what is above the row and ↓ to what is
+    /// under it. Elsewhere ↑ ↓ step a row. Arriving at a row of tiles lands on the one
+    /// the arrows last left there. ← → do nothing off the tiles, as in a list.
     private func nextRow(from row: Int, for key: Key) -> Int? {
-        let isTile = tiles.contains(row)
-        let tile = tiles.isEmpty ? nil : tiles.lowerBound + lastTile
+        // What the row is drawn in: its row of tiles, or just itself.
+        let line = tileRow(of: row).map { tileRows[$0] } ?? row..<(row + 1)
         switch key {
-        case .left: return isTile && row > tiles.lowerBound ? row - 1 : nil
-        case .right: return isTile && row + 1 < tiles.upperBound ? row + 1 : nil
-        case .up:
-            if isTile { return tiles.lowerBound > 0 ? tiles.lowerBound - 1 : nil }
-            if row == tiles.upperBound, let tile { return tile }
-            return row > 0 ? row - 1 : nil
-        case .down:
-            if isTile { return tiles.upperBound < rows.count ? tiles.upperBound : nil }
-            if row + 1 == tiles.lowerBound, let tile { return tile }
-            return row + 1 < rows.count ? row + 1 : nil
+        case .left: return row > line.lowerBound ? row - 1 : nil
+        case .right: return row + 1 < line.upperBound ? row + 1 : nil
+        case .up: return line.lowerBound > 0 ? landing(at: line.lowerBound - 1) : nil
+        case .down: return line.upperBound < rows.count ? landing(at: line.upperBound) : nil
         default: return nil
         }
     }
@@ -506,11 +527,11 @@ public struct PanelNavigator: Equatable, Sendable {
 
     /// Arriving at a zone with an arrow. Settings come last, so an arrow only ever
     /// enters them from above: at their first row, or at the tile the arrows last left
-    /// when the tiles come first.
+    /// when a row of tiles comes first.
     private mutating func enter(_ zone: Zone) {
         focus = zone
         guard zone == .settingsRows, !rows.isEmpty else { return }
-        chooseRow(tiles.first == 0 ? lastTile : 0)
+        chooseRow(landing(at: 0))
     }
 
     private mutating func refilter(keeping title: String?) {

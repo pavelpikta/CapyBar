@@ -122,16 +122,21 @@ final class CubbyController {
     /// Reset when the panel closes.
     var showsSettings = false
 
-    /// The settings' own switches, in the order drawn under the apps, for the keyboard.
+    /// The settings' own switches and links, in the order drawn under the apps, for the
+    /// keyboard.
     enum OptionRow: String, CaseIterable {
         /// The tiles, left to right, then the card's rows.
         case hideNewApps, vpnStatus, checksForUpdates, shortcut, showsNotRunningApps, openAtLogin
         /// The link to Login Items, only while macOS waits for the user's approval.
         case loginApproval
+        /// The buttons to System Settings under the card, left to right.
+        case menuBarSettings, loginItemsSettings
 
-        /// The tiles, which `allCases` lists first. Three fit the panel's width, and the
-        /// arrows know one row of them.
+        /// The tiles, which `allCases` lists first. Three fit the panel's width.
         static let tiles: [OptionRow] = [.hideNewApps, .vpnStatus, .checksForUpdates]
+        /// The buttons to System Settings, which `allCases` lists last, side by side like
+        /// the tiles.
+        static let systemSettings: [OptionRow] = [.menuBarSettings, .loginItemsSettings]
 
         /// The row's ID among the settings rows. A bundle ID holds only letters, digits,
         /// "-" and ".", so the "#" keeps an app named like an option from sharing its ID.
@@ -201,10 +206,17 @@ final class CubbyController {
             + OptionRow.allCases.filter { $0 != .loginApproval || loginItemNeedsApproval }.map(\.rowID)
     }
 
-    /// Where in `settingsRows` the tiles sit side by side: right after the apps.
-    private var settingsTiles: Range<Int> {
+    /// Where in `settingsRows` rows sit side by side: the tiles right after the apps, and
+    /// the buttons to System Settings at the end.
+    private func settingsTiles(in rows: [String]) -> [Range<Int>] {
         assert(OptionRow.allCases.starts(with: OptionRow.tiles), "The tiles come first in OptionRow")
-        return appEntries.count..<(appEntries.count + OptionRow.tiles.count)
+        assert(
+            OptionRow.allCases.reversed().starts(with: OptionRow.systemSettings.reversed()),
+            "The System Settings buttons come last in OptionRow")
+        return [
+            appEntries.count..<(appEntries.count + OptionRow.tiles.count),
+            (rows.count - OptionRow.systemSettings.count)..<rows.count,
+        ]
     }
 
     /// A key-down while the panel is open, already translated (`PanelKeyRoute`). Returns
@@ -213,7 +225,8 @@ final class CubbyController {
     /// `isRepeat`: the key is held down (`PanelNavigator.handle`).
     func handlePanelKey(_ route: PanelKeyRoute, isRepeat: Bool = false) -> PanelNavigator.Effect {
         guard isReady else { return route == .key(.escape) ? .close : .ignored }
-        navigator.setZones(panelZones, rows: settingsRows, tiles: settingsTiles)
+        let rows = settingsRows
+        navigator.setZones(panelZones, rows: rows, tiles: settingsTiles(in: rows))
         if !hasIconKeys {
             // Without icons there is no search: only Tab, Escape, the arrows (which start
             // at the top) and the keys that work where Tab or the arrows went.
@@ -256,7 +269,8 @@ final class CubbyController {
         }
     }
 
-    /// Return or Space on a settings row: flips its switch, or records the shortcut.
+    /// Return or Space on a settings row: flips its switch, records the shortcut, or opens
+    /// System Settings.
     private func pressSettingsRow(_ id: String) {
         switch OptionRow(rowID: id) {
         case .hideNewApps: hideNewApps.toggle()
@@ -265,10 +279,19 @@ final class CubbyController {
         case .vpnStatus: showsVPNStatus.toggle()
         case .openAtLogin: if canHide { setOpensAtLogin(!opensAtLogin) }
         case .checksForUpdates: Updater.shared.checksAutomatically.toggle()
-        case .loginApproval: LoginItem.openSystemSettings()
+        case .loginApproval, .loginItemsSettings: LoginItem.openSystemSettings()
+        case .menuBarSettings: openMenuBarSettings()
         case nil:
             guard appEntries.contains(where: { $0.bundleID == id }) else { return }
             setHidden(!hidden.contains(id), for: id)
+        }
+    }
+
+    /// System Settings at Menu Bar, where macOS shows or hides its own items. Opening it
+    /// makes no request.
+    func openMenuBarSettings() {
+        if let url = URL(string: "x-apple.systempreferences:com.apple.ControlCenter-Settings.extension") {
+            NSWorkspace.shared.open(url)
         }
     }
 
