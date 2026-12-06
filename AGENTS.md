@@ -36,7 +36,7 @@ scripts/bundle.sh                                                            # b
 | Install location, moving into /Applications | `CapyBarCore/InstallLocation.swift`, `CapyBar/AppMover.swift` |
 | Updates, login item, uninstall | `CapyBarCore/UpdateCheck.swift`, `CapyBar/Updater.swift`, `LoginItem.swift`, `Uninstaller.swift` |
 | Tests | `CapyBarTests/<Area>Tests.swift`. List new test functions in `suites` in `CapyBarTests/main.swift` (the full run fails if one is missing); throwaway settings via `withTestDefaults`, time via `ManualClock` |
-| Build, CI, releases | `scripts/bundle.sh`, `scripts/next-version.sh`, `.github/workflows/` ([details](CONTRIBUTING.md#releases)) |
+| Build, CI, releases | `scripts/bundle.sh`, `scripts/next-version.sh`, `.github/workflows/` (the steps are explained in comments in `release.yml`) |
 | App icon | `scripts/make-icon.swift` (compresses with `pngquant` if installed) |
 
 `CapyBarCore` contains no UI. Put logic there so it can be tested with fakes. `CapyBar` holds the AppKit/SwiftUI app.
@@ -62,7 +62,7 @@ scripts/bundle.sh                                                            # b
    - re-hiding after events: `docs/RELIABILITY.md`, plus `scripts/check-reliability.sh agent` on a real Mac
    - permissions, network or stored data: `SECURITY.md`
 3. Write commit subjects for users ("Search hidden icons", not "Add PanelSearch"), one change per commit: they become the release notes ([releases](CONTRIBUTING.md#releases)).
-4. For a new feature, raise `CFBundleShortVersionString` in `Resources/Info.plist` to the next minor; otherwise the push to `main` releases the next patch.
+4. Maintainer only (outside pull requests leave the version alone): for a new feature, raise `CFBundleShortVersionString` in `Resources/Info.plist` to the next minor; otherwise the push to `main` releases the next patch.
 
 ## Gotchas
 
@@ -72,3 +72,5 @@ scripts/bundle.sh                                                            # b
 - Log lines carrying an `[event=…]` marker (`LogEvent`) are read by `scripts/check-reliability.sh`: keep the marker when rewording them.
 - Logs: `log show --info --last 30m --predicate 'subsystem == "app.capybar.CapyBar" AND process == "CapyBar"'`. Settings live in `defaults read app.capybar.CapyBar`.
 - Hold Option while launching to start with every icon visible.
+- Released builds have no symbol names. Each release carries `CapyBar-dSYM.zip` with the symbols of that exact build: unzip it and read a crash report's addresses with `atos -o CapyBar.app.dSYM -arch arm64 -l <load address> <address>`, or keep it next to the report and Console symbolicates it.
+- Local testing: `CAPYBAR_SIGN_IDENTITY=-` forces an ad-hoc signature; `CAPYBAR_VERSION=0.0.1` builds an old version, so the update check offers the latest release.
