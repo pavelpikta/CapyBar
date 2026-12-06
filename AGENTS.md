@@ -45,7 +45,7 @@ scripts/bundle.sh                                                            # b
 
 - **Fail open.** If CapyBar quits, crashes or hits an error, every icon shows again. Never add a state that can leave icons hidden without CapyBar running.
 - **Private API is checked first.** `MenuBarClientCore` is loaded at runtime and validated before the first call. If it is missing or changed, the feature turns off.
-- **One permission.** Accessibility only. No Screen Recording, no Input Monitoring. The global shortcut uses Carbon `RegisterEventHotKey`, which sees only its own combination. The clock's event tap is an active one (it holds clicks), which Accessibility covers; a listen-only tap would need Input Monitoring.
+- **One permission.** Accessibility only. No Screen Recording, no Input Monitoring. The global shortcut uses Carbon `RegisterEventHotKey`, which sees only its own combination. The clock's taps, the active one that holds clicks and the listen-only one that follows the pointer, are both covered by Accessibility.
 - **No network** except the opt-in update check (`version.json` from the latest GitHub release). No analytics, no accounts.
 - **Event-driven.** No repeating timers. React to app launches, wake, MenuBarAgent restarts and user actions. The one exception is short polling while something the user opened is on screen (an icon's menu, Notification Center from the clock), which stops by itself.
 - **Runs only from `/Applications`.** MenuBarAgent resolves bundle IDs through LaunchServices.

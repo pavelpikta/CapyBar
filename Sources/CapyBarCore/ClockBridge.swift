@@ -45,6 +45,9 @@ package struct ClockGate<Event> {
     static var paddingTowardScreenEdge: CGFloat { 24 }
     /// Notification Center's panel is at most this wide, at the right edge of its display.
     static var panelWidth: CGFloat { 420 }
+    /// The tap goes up this far below a menu bar, so it is ready before a quick move
+    /// reaches the clock.
+    static var tapMargin: CGFloat { 40 }
 
     package private(set) var phase = Phase.idle
     private var held: [Event] = []
@@ -77,11 +80,18 @@ package struct ClockGate<Event> {
             heldKeys.insert(key)
             return .hold(starts: false)
         case .open:
-            if isOnClock(point) { return .passPressed(.clock) }
-            if contains(menuBars, point) { return .passPressed(.bar) }
-            if isLeftOfPanel(point) { return .passPressed(.elsewhere) }
-            return .pass
+            return pressWhileOpen(at: point).map { .passPressed($0) } ?? .pass
         }
+    }
+
+    /// What a press means to the session while Notification Center is open; nil when it
+    /// means nothing, or no press went through yet.
+    package func pressWhileOpen(at point: CGPoint) -> ClockPress? {
+        guard phase == .open else { return nil }
+        if isOnClock(point) { return .clock }
+        if contains(menuBars, point) { return .bar }
+        if isLeftOfPanel(point) { return .elsewhere }
+        return nil
     }
 
     /// A drag or release is held while its press is.
@@ -116,6 +126,17 @@ package struct ClockGate<Event> {
             phase = .idle
         }
         return isDiscarding ? [] : held
+    }
+
+    /// Whether the tap must be up: while a press is held, or the pointer is over a menu bar
+    /// or just below one. Anywhere else no click can reach the clock or the bar; a press
+    /// left of an open panel is only watched (see `pressWhileOpen`).
+    package func needsTap(pointer: CGPoint?) -> Bool {
+        if phase == .holding { return true }
+        guard let pointer else { return false }
+        return menuBars.contains { bar in
+            CGRect(x: bar.minX, y: bar.minY, width: bar.width, height: bar.height + Self.tapMargin).contains(pointer)
+        }
     }
 
     /// The clock's frame is shorter than the bar, but macOS takes a click anywhere in the
@@ -434,6 +455,13 @@ package final class ClockEngine: @unchecked Sendable {
 /// Holds presses on the clock back while icons are hidden (see `ClockEngine`). An active
 /// event tap, which Accessibility allows; every other click passes untouched.
 ///
+/// The tap is up only while the pointer is over a menu bar (or a session runs). A tap
+/// that outlives the Accessibility grant blocks every click on the Mac, and a running
+/// process can't tell reliably that the grant is gone: `AXIsProcessTrusted()` can keep
+/// answering from a cache. Scoped like this, moving the pointer off the bar takes the tap
+/// down whatever the cache says, and macOS checks the real grant each time one is made.
+/// The pointer is followed by a listen-only tap, which can't hold a click back.
+///
 /// Fails open: if CapyBar stalls, macOS turns the tap off and clicks flow as usual, and
 /// stopping it lets anything held go through.
 @MainActor
@@ -456,7 +484,7 @@ public final class ClockBridge {
     public func arm() {
         guard tap == nil else { return }
         let tap = ClockTap(lift: lift, restore: restore)
-        guard tap.start() else { return }
+        tap.start()
         self.tap = tap
         updateScreens()
         screenObserver = NotificationCenter.default.addObserver(
@@ -493,15 +521,27 @@ public final class ClockBridge {
 }
 
 /// The tap itself, on a thread of its own so a busy main thread never delays a click.
+/// The thread lasts while armed (it also hosts the clock's observer); the tap's port is
+/// made and taken down as the pointer comes and goes (see `ClockGate.needsTap`).
 final class ClockTap: @unchecked Sendable {
 
     private let lock = NSLock()
+    /// Makes and takes down the port one change at a time. Never taken on the tap's
+    /// thread, so a click is never kept waiting by it.
+    private let portLock = NSLock()
     private var gate = ClockGate<CGEvent>()
     /// Clicks CapyBar let through, by mouse event number: they come back through the tap,
     /// and the user-data tag doesn't survive posting again.
     private var released: [Int64] = []
     private var port: CFMachPort?
     private var runLoop: CFRunLoop?
+    /// Follows the pointer: a listen-only tap on a thread of its own, so a move never wakes
+    /// the main thread or waits behind a held click.
+    private var pointerPort: CFMachPort?
+    private var pointerRunLoop: CFRunLoop?
+    /// macOS refused a tap (no Accessibility) since the pointer came near the bar: not
+    /// asked again until it comes back, rather than on every move. With `portLock` held.
+    private var isRefused = false
     /// Turned off: a session already queued must not lift any more.
     private var stopped = false
     /// Counts sessions, so the hold limit only ends the one it was set for.
@@ -539,6 +579,7 @@ final class ClockTap: @unchecked Sendable {
             $0.displays = displays
             $0.isLeftToRight = isLeftToRight
         }
+        updatePort()
         refreshClocks()
     }
 
@@ -607,10 +648,111 @@ final class ClockTap: @unchecked Sendable {
         clockObserver = (observer, pid)
     }
 
-    func start() -> Bool {
+    /// Starts the threads and follows the pointer; the clicks tap goes up once the pointer
+    /// is near a menu bar.
+    func start() {
+        let loop = Self.runLoopThread(keeping: self)
+        withLockHeld { runLoop = loop }
+        let pointerLoop = Self.runLoopThread(keeping: self)
+        let mask =
+            (1 << CGEventType.mouseMoved.rawValue) | (1 << CGEventType.leftMouseDragged.rawValue)
+            | (1 << CGEventType.leftMouseDown.rawValue)
+        // Listen-only: it never holds or changes an event, so it can't block a click
+        // whatever happens to the grant. Without Accessibility macOS refuses it, and the
+        // clicks tap then never goes up either.
+        guard
+            let port = CGEvent.tapCreate(
+                tap: .cgSessionEventTap, place: .tailAppendEventTap, options: .listenOnly,
+                eventsOfInterest: CGEventMask(mask),
+                callback: { _, type, event, refcon in
+                    if let refcon { Unmanaged<ClockTap>.fromOpaque(refcon).takeUnretainedValue().follow(type, event) }
+                    return Unmanaged.passUnretained(event)
+                },
+                userInfo: Unmanaged.passUnretained(self).toOpaque())
+        else {
+            logger.error("clock: no pointer tap")
+            withLockHeld { pointerRunLoop = pointerLoop }
+            return
+        }
+        CFRunLoopAddSource(pointerLoop, CFMachPortCreateRunLoopSource(nil, port, 0), .commonModes)
+        withLockHeld { (pointerPort, pointerRunLoop) = (port, pointerLoop) }
+        CGEvent.tapEnable(tap: port, enable: true)
+        CFRunLoopWakeUp(pointerLoop)
+    }
+
+    /// A thread running its own run loop, kept alive while it has nothing to watch. It
+    /// keeps `owner` until the loop stops: a tap callback already under way still finds it.
+    private static func runLoopThread(keeping owner: ClockTap) -> CFRunLoop {
+        let ready = DispatchSemaphore(value: 0)
+        nonisolated(unsafe) var loop: CFRunLoop!
+        Thread.detachNewThread {
+            var context = CFRunLoopSourceContext()
+            let keepAlive = CFRunLoopSourceCreate(nil, 0, &context)
+            CFRunLoopAddSource(CFRunLoopGetCurrent(), keepAlive, .commonModes)
+            loop = CFRunLoopGetCurrent()
+            ready.signal()
+            withExtendedLifetime(owner) { CFRunLoopRun() }
+        }
+        ready.wait()
+        return loop
+    }
+
+    /// A move, drag or press seen by the pointer tap. On its thread.
+    private func follow(_ type: CGEventType, _ event: CGEvent) {
+        if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
+            // Turning a listen-only tap back on can't block anything.
+            if let port = withLockHeld({ pointerPort }) { CGEvent.tapEnable(tap: port, enable: true) }
+            return
+        }
+        // Presses CapyBar let through come round again; they were seen the first time.
+        guard event.getIntegerValueField(.eventSourceUserData) != ClockBridge.releaseTag else { return }
+        if type == .leftMouseDown { observedPress(at: event.location) }
+        // A press counts as arriving too: the pointer may have been put there without a
+        // move (warped), and the next press must find the tap up.
+        updatePort()
+    }
+
+    /// While Notification Center is open the tap is down whenever the pointer is away
+    /// from the bar, so a press left of the panel is learnt here. Watching is enough:
+    /// open, presses are only told to the session, never held.
+    private func observedPress(at point: CGPoint) {
+        // With the tap up, it saw this press itself.
+        if let kind = withGate({ port == nil ? $0.pressWhileOpen(at: point) : nil }) { pressed(kind) }
+    }
+
+    /// Puts the tap up or takes it down, for where the pointer is now and whether a press
+    /// is held. `replacing`: macOS said a tap went off, and if the current one did, it is
+    /// swapped for a new one. Any thread but the tap's.
+    private func updatePort(replacing: Bool = false) {
+        portLock.lock()
+        defer { portLock.unlock() }
+        let pointer = CGEvent(source: nil)?.location
+        // Decided and cleared under one lock: a press the tap is handling meanwhile either
+        // starts holding first (and keeps the tap) or finds it going and passes.
+        let (needed, replace, port, runLoop): (Bool, Bool, CFMachPort?, CFRunLoop?) = withLockHeld {
+            let needed = !stopped && gate.needsTap(pointer: pointer)
+            let port = self.port
+            // The notice also comes when CapyBar takes a tap down itself, and may arrive
+            // after a new one is up: only a tap that is really off is replaced.
+            let replace = replacing && port.map { !CGEvent.tapIsEnabled(tap: $0) } ?? false
+            if replace || !needed { self.port = nil }
+            return (needed, replace, port, self.runLoop)
+        }
+        if replace { logger.error("clock: macOS turned the tap off, making a new one") }
+        if let port, replace || !needed {
+            Self.remove(port)
+            logger.debug("clock: tap down")
+        }
+        if !needed { isRefused = false }
+        if needed, port == nil || replace, !isRefused || replace, let runLoop { makePort(on: runLoop) }
+    }
+
+    /// With `portLock` held.
+    private func makePort(on runLoop: CFRunLoop) {
         let mask =
             (1 << CGEventType.leftMouseDown.rawValue) | (1 << CGEventType.leftMouseUp.rawValue)
             | (1 << CGEventType.leftMouseDragged.rawValue)
+        // macOS checks the real Accessibility grant here, whatever this process's cache says.
         guard
             let port = CGEvent.tapCreate(
                 tap: .cgSessionEventTap, place: .headInsertEventTap, options: .defaultTap,
@@ -622,42 +764,40 @@ final class ClockTap: @unchecked Sendable {
                 userInfo: Unmanaged.passUnretained(self).toOpaque())
         else {
             logger.error("clock: no event tap")
-            return false
+            isRefused = true
+            return
         }
-        self.port = port
-        let ready = DispatchSemaphore(value: 0)
-        Thread.detachNewThread { [self] in
-            lock.lock()
-            let port = self.port
-            runLoop = CFRunLoopGetCurrent()
-            lock.unlock()
-            guard let port else {
-                ready.signal()
-                return
-            }
-            let source = CFMachPortCreateRunLoopSource(nil, port, 0)
-            CFRunLoopAddSource(CFRunLoopGetCurrent(), source, .commonModes)
-            CGEvent.tapEnable(tap: port, enable: true)
-            ready.signal()
-            CFRunLoopRun()
-        }
-        ready.wait()
-        return true
+        isRefused = false
+        logger.debug("clock: tap up")
+        CFRunLoopAddSource(runLoop, CFMachPortCreateRunLoopSource(nil, port, 0), .commonModes)
+        withLockHeld { self.port = port }
+        CGEvent.tapEnable(tap: port, enable: true)
+        CFRunLoopWakeUp(runLoop)
+    }
+
+    /// Invalidated, not just disabled: a disabled tap still gets clicks. Invalidating also
+    /// takes its source off the run loop.
+    private static func remove(_ port: CFMachPort) {
+        CGEvent.tapEnable(tap: port, enable: false)
+        CFMachPortInvalidate(port)
     }
 
     func stop() {
-        lock.lock()
-        let port = port
-        let runLoop = runLoop
-        self.port = nil
-        self.runLoop = nil
-        stopped = true
-        lock.unlock()
-        if let port {
-            CGEvent.tapEnable(tap: port, enable: false)
-            CFMachPortInvalidate(port)
+        portLock.lock()
+        let (ports, loops): ([CFMachPort?], [CFRunLoop?]) = withLockHeld {
+            defer {
+                (self.port, self.runLoop, pointerPort, pointerRunLoop) = (nil, nil, nil, nil)
+                stopped = true
+            }
+            return ([self.port, pointerPort], [self.runLoop, pointerRunLoop])
         }
-        if let runLoop { CFRunLoopStop(runLoop) }
+        ports.compactMap { $0 }.forEach(Self.remove)
+        portLock.unlock()
+        for runLoop in loops.compactMap({ $0 }) {
+            // Runs once the loop does, even if the thread hasn't entered it yet.
+            CFRunLoopPerformBlock(runLoop, CFRunLoopMode.commonModes.rawValue) { CFRunLoopStop(CFRunLoopGetCurrent()) }
+            CFRunLoopWakeUp(runLoop)
+        }
         queue.async { [self] in
             if let old = clockObserver { CFRunLoopSourceInvalidate(AXObserverGetRunLoopSource(old.observer)) }
             clockObserver = nil
@@ -669,11 +809,9 @@ final class ClockTap: @unchecked Sendable {
     private func handle(_ type: CGEventType, _ event: CGEvent) -> Unmanaged<CGEvent>? {
         let pass = Unmanaged.passUnretained(event)
         if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
-            lock.lock()
-            let port = port
-            lock.unlock()
-            // Never revive it without Accessibility: the controller is taking it down.
-            if let port, AXIsProcessTrusted() { CGEvent.tapEnable(tap: port, enable: true) }
+            // Not turned back on: after a revoked grant macOS may report it like this, and
+            // this process can't tell. A new tap is made instead, which macOS checks.
+            DispatchQueue.global(qos: .userInteractive).async { [weak self] in self?.updatePort(replacing: true) }
             return pass
         }
         guard event.getIntegerValueField(.eventSourceUserData) != ClockBridge.releaseTag else { return pass }
@@ -687,7 +825,10 @@ final class ClockTap: @unchecked Sendable {
         let decision: ClockGate<CGEvent>.Decision
         if type == .leftMouseDown {
             let refused = !event.flags.isDisjoint(with: [.maskCommand, .maskControl, .maskAlternate])
-            decision = withGate { $0.down(event, key: number, at: event.location, refused: refused) }
+            // Without a port the tap is going (see `updatePort`): too late to hold.
+            decision = withGate {
+                port == nil ? .pass : $0.down(event, key: number, at: event.location, refused: refused)
+            }
         } else {
             decision = withGate { $0.follow(event, key: number) }
         }
@@ -710,14 +851,18 @@ final class ClockTap: @unchecked Sendable {
             }
             return nil
         case .passPressed(let kind):
-            engine.pressed(kind)
-            if kind == .cancel { logger.info("clock: clicked elsewhere first, press dropped") }
-            if kind == .elsewhere {
-                // Hide now, so the bar changes while the panel slides out.
-                let restore = restoreOnMain
-                DispatchQueue.main.async { MainActor.assumeIsolated { restore() } }
-            }
+            pressed(kind)
             return pass
+        }
+    }
+
+    private func pressed(_ kind: ClockPress) {
+        engine.pressed(kind)
+        if kind == .cancel { logger.info("clock: clicked elsewhere first, press dropped") }
+        if kind == .elsewhere {
+            // Hide now, so the bar changes while the panel slides out.
+            let restore = restoreOnMain
+            DispatchQueue.main.async { MainActor.assumeIsolated { restore() } }
         }
     }
 
@@ -732,6 +877,7 @@ final class ClockTap: @unchecked Sendable {
         logger.error("clock: press held too long, let through")
         postLocked(gate.release())
         lock.unlock()
+        updatePort()
     }
 
     fileprivate func releaseHeldPress() {
@@ -741,6 +887,8 @@ final class ClockTap: @unchecked Sendable {
         let events = gate.release()
         postLocked(events)
         lock.unlock()
+        // No press held any more: the tap stays only if the pointer is near a bar.
+        updatePort()
         // Posting a click moves the pointer to it; put it back if it had moved on.
         if let pointer, let clicked = events.first?.location, hypot(pointer.x - clicked.x, pointer.y - clicked.y) > 1 {
             DispatchQueue.global(qos: .userInteractive).asyncAfter(deadline: .now() + ItemPresser.clickSettleDelay) {
@@ -755,6 +903,8 @@ final class ClockTap: @unchecked Sendable {
 
     fileprivate func sessionEnded() {
         post(withGate { $0.end() })
+        // The tap stayed up for the session; it goes now unless the pointer is near a bar.
+        updatePort()
     }
 
     private func withLockHeld<T>(_ body: () -> T) -> T {
