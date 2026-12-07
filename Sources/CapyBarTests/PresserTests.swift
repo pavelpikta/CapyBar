@@ -187,6 +187,80 @@ func presserTests() {
         !ItemPresser.isInMenuBar(CGRect(x: 5000, y: 4, width: 30, height: 24), displays: [laptop]),
         "frame off every display is refused")
 
+    section("ItemPresser.isItem")
+    do {
+        // MenuBarAgent's window (macOS 27.2): two groups wrap each app's button. "agent."
+        // names are MenuBarAgent's own elements.
+        let kids: [String: [String]] = [
+            "agent.window": ["agent.outer", "agent.neighbourOuter"],
+            "agent.outer": ["agent.inner"],
+            "agent.inner": ["item"],
+            "agent.neighbourOuter": ["agent.neighbourInner"],
+            "agent.neighbourInner": ["neighbour"],
+            "item": ["label"],
+            "frontBar": ["item"],  // never true, but proves an app's element is not opened
+        ]
+        let parents = ["label": "item", "item": "extras"]
+        var opened: [String] = []
+        func isItem(_ hit: String) -> Bool {
+            ItemPresser.isItem(
+                hit: hit, item: "item",
+                isAgent: { $0.hasPrefix("agent.") },
+                parent: { parents[$0] },
+                children: { node in
+                    opened.append(node)
+                    return kids[node] ?? []
+                })
+        }
+        check(isItem("item"), "the item answering for itself")
+        check(isItem("label"), "an element inside the item")
+        check(isItem("agent.outer"), "MenuBarAgent's outer group wrapping the item")
+        check(isItem("agent.inner"), "MenuBarAgent's inner group wrapping the item")
+        check(
+            !isItem("agent.neighbourOuter"),
+            "a neighbour MenuBarAgent draws at a hidden item's old spot, however wide, is not the item")
+        check(!isItem("agent.window"), "the whole bar is not the item, though the item is in it")
+        opened = []
+        check(
+            !isItem("frontBar") && opened.isEmpty,
+            "the front app's menu bar at a hidden item's spot is not the item, and is not opened")
+        opened = []
+        _ = isItem("agent.window")
+        check(opened.allSatisfy { $0.hasPrefix("agent.") }, "only MenuBarAgent's own elements are opened")
+    }
+
+    section("FrameSettle")
+    do {
+        let a = CGRect(x: 1026, y: 4, width: 24, height: 24)
+        let b = CGRect(x: 1000, y: 4, width: 24, height: 24)
+        var settle = FrameSettle()
+        check(!settle.read(a) && !settle.read(a) && settle.read(a), "three equal drawn reads in a row settle")
+
+        settle = FrameSettle()
+        check(!settle.read(b) && !settle.read(a) && !settle.read(a), "a frame still moving starts the count over")
+        check(settle.read(a), "…and settles on the third equal read")
+
+        settle = FrameSettle()
+        _ = settle.read(a)
+        _ = settle.read(a)
+        settle.missed()
+        check(!settle.read(a) && !settle.read(a), "a read where the item is not drawn starts the count over")
+        check(settle.read(a), "…so three new equal reads are needed")
+    }
+
+    section("ItemPresser.isWithin")
+    do {
+        // label → static text → item → menu bar
+        let parents = ["label": "text", "text": "item", "item": "bar"]
+        let parent = { (name: String) in parents[name] }
+        check(ItemPresser.isWithin("item", "item", parent: parent), "the item itself")
+        check(ItemPresser.isWithin("text", "item", parent: parent), "a child of the item")
+        check(ItemPresser.isWithin("label", "item", parent: parent), "a grandchild of the item")
+        check(!ItemPresser.isWithin("label", "bar", parent: parent), "three levels up is too far")
+        check(!ItemPresser.isWithin("bar", "item", parent: parent), "the item's parent is not inside it")
+        check(!ItemPresser.isWithin("other", "item", parent: parent), "an element with no parents")
+    }
+
     section("ItemPresser: right click")
     do {
         let env = ScriptedEnvironment()

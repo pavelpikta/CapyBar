@@ -163,11 +163,6 @@ public struct PanelNavigator: Equatable, Sendable {
         if let row { lastRow = row } else { rowID = nil }
     }
 
-    /// One row of tiles.
-    public mutating func setZones(_ newZones: [Zone], rows newRows: [String], tiles newTiles: Range<Int>) {
-        setZones(newZones, rows: newRows, tiles: [newTiles])
-    }
-
     /// No row chosen, and the first arrow starts at the top.
     private mutating func clearRow() {
         rowID = nil

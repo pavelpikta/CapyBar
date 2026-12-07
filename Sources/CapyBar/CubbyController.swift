@@ -1290,7 +1290,6 @@ final class CubbyController {
             // A right click says nothing about how a left click opens this app.
             if !secondary { prefs.setPreferredMethod(method, for: item.bundleID) }
         case .notDrawn:
-            let app = NSRunningApplication(processIdentifier: item.pid)
             let name = Self.appName(item.bundleID)
             let reason =
                 if app != nil, !isResolvedCopy {

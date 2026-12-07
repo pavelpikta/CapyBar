@@ -3,6 +3,13 @@ import Foundation
 
 // The panel driven only from the keyboard: arrows, typing, Return, Escape, Delete.
 
+extension PanelNavigator {
+    /// One row of tiles.
+    mutating func setZones(_ newZones: [Zone], rows newRows: [String], tiles newTiles: Range<Int>) {
+        setZones(newZones, rows: newRows, tiles: [newTiles])
+    }
+}
+
 @MainActor
 func keyboardTests() {
     let titles = [

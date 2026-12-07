@@ -78,7 +78,7 @@ public enum UpdateCheck {
         return ReleaseInfo(version: payload.version, build: payload.build)
     }
 
-    public static func fetchLatest(from url: URL = feedURL) async throws -> ReleaseInfo {
+    public static func fetchLatest() async throws -> ReleaseInfo {
         let config = URLSessionConfiguration.ephemeral
         config.urlCache = nil
         config.httpCookieStorage = nil
@@ -89,7 +89,7 @@ public enum UpdateCheck {
         defer { session.finishTasksAndInvalidate() }
 
         let request = URLRequest(
-            url: url, cachePolicy: .reloadIgnoringLocalAndRemoteCacheData, timeoutInterval: timeout)
+            url: feedURL, cachePolicy: .reloadIgnoringLocalAndRemoteCacheData, timeoutInterval: timeout)
         let (data, response) = try await session.data(for: request)
         // GitHub redirects release downloads to its asset host; insist it stays on HTTPS.
         guard let http = response as? HTTPURLResponse, http.url?.scheme == "https" else {

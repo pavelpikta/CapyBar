@@ -21,7 +21,6 @@ final class HotkeyCenter {
 
     /// Replaces the registered shortcut; nil unregisters it. Returns false when macOS
     /// refuses the combination (the system or this app already uses it).
-    @discardableResult
     func register(_ combo: KeyCombo?) -> Bool {
         unregister()
         guard let combo else { return true }

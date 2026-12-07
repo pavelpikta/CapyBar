@@ -178,6 +178,8 @@ final class CapybaraIconAnimator {
 
     private weak var button: NSStatusBarButton?
     private var dotView: CaptureDotView?
+    /// Keeps the frame observer removable: NotificationCenter holds a block observer
+    /// until it is removed with this token.
     private var frameObserver: NSObjectProtocol?
     private var timer: Timer?
     private var facing = false
@@ -195,6 +197,11 @@ final class CapybaraIconAnimator {
         ) { [weak self] _ in
             MainActor.assumeIsolated { self?.placeDot() }
         }
+    }
+
+    isolated deinit {
+        if let frameObserver { NotificationCenter.default.removeObserver(frameObserver) }
+        timer?.invalidate()
     }
 
     func face(_ facing: Bool) {
@@ -292,8 +299,6 @@ final class CapybaraIconAnimator {
     }
 }
 
-/// The coloured microphone or camera dot over the capybara. It redraws its colour when the
-/// appearance changes and lets clicks through to the button.
 extension CaptureStatus.Dot {
     /// Like macOS's own indicator: green for the camera, orange for the microphone. The
     /// dot on the capybara and the panel's row use it.
@@ -305,6 +310,8 @@ extension CaptureStatus.Dot {
     }
 }
 
+/// The coloured microphone or camera dot over the capybara. It redraws its colour when the
+/// appearance changes and lets clicks through to the button.
 private final class CaptureDotView: NSView {
     var color = NSColor.systemOrange {
         didSet { needsDisplay = true }
