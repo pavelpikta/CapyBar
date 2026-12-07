@@ -147,41 +147,44 @@ struct PanelView: View {
     }
 }
 
-/// Settings, beside the icons. A small spinner sits under it while an icon opens.
+/// Settings, beside the icons. While an icon opens, a small spinner takes the gear's
+/// place in the same frame, so the panel keeps its size.
 private struct GearButton: View {
     let controller: CubbyController
 
     var body: some View {
-        VStack(spacing: 4) {
-            Button {
-                controller.showsSettings.toggle()
-            } label: {
-                Image(systemName: "gearshape")
-                    .font(.system(size: 15))
-                    .symbolVariant(controller.showsSettings ? .fill : .none)
-                    .foregroundStyle(controller.showsSettings ? Color.accentColor : .secondary)
-                    .frame(width: PanelMetrics.gearWidth, height: PanelMetrics.cell)
-                    // As wide as an icon's plate: the gear's own 20 pt would make a sliver.
-                    .background {
-                        if isFocused {
-                            RoundedRectangle(cornerRadius: 6)
-                                .fill(Color.accentColor.opacity(0.3))
-                                .padding(.horizontal, (PanelMetrics.gearWidth - PanelMetrics.cell) / 2)
-                        }
+        Button {
+            controller.showsSettings.toggle()
+        } label: {
+            glyph
+                .frame(width: PanelMetrics.gearWidth, height: PanelMetrics.cell)
+                // As wide as an icon's plate: the gear's own 20 pt would make a sliver.
+                .background {
+                    if isFocused {
+                        RoundedRectangle(cornerRadius: 6)
+                            .fill(Color.accentColor.opacity(0.3))
+                            .padding(.horizontal, (PanelMetrics.gearWidth - PanelMetrics.cell) / 2)
                     }
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.borderless)
-            .focusable(false)
-            .help(controller.showsSettings ? "Close settings" : "Settings")
-            .accessibilityLabel("Settings")
-            .accessibilityValue(controller.showsSettings ? "Open" : "Closed")
-            // Not for scanning: every open rescans, and a spinner that comes and goes
-            // with it would stretch a one-row panel for a moment. An empty cubby says
-            // "Looking for icons…" instead.
-            if controller.isBusy {
-                ProgressView().controlSize(.mini)
-            }
+                }
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.borderless)
+        .focusable(false)
+        .help(controller.showsSettings ? "Close settings" : "Settings")
+        .accessibilityLabel("Settings")
+        .accessibilityValue(controller.showsSettings ? "Open" : "Closed")
+    }
+
+    /// Not for scanning: every open rescans, and a spinner that comes and goes with it
+    /// would flicker. An empty cubby says "Looking for icons…" instead.
+    @ViewBuilder private var glyph: some View {
+        if controller.isBusy {
+            ProgressView().controlSize(.small)
+        } else {
+            Image(systemName: "gearshape")
+                .font(.system(size: 15))
+                .symbolVariant(controller.showsSettings ? .fill : .none)
+                .foregroundStyle(controller.showsSettings ? Color.accentColor : .secondary)
         }
     }
 
