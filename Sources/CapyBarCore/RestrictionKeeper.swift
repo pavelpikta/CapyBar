@@ -65,19 +65,18 @@ public final class RestrictionKeeper {
     private var generation = 0
 
     /// The outcome of the last resend; for tests and diagnostics.
-    public private(set) var lastOutcome: Outcome?
+    package private(set) var lastOutcome: Outcome?
 
-    public enum Outcome: Equatable, Sendable {
+    package enum Outcome: Equatable, Sendable {
         case restored(Trigger, attempt: Int)
         case gaveUp(Trigger, attempts: Int)
     }
 
     public convenience init(
-        policy: Policy = .standard,
         isWanted: @escaping @MainActor () -> Bool,
         resend: @escaping Resend
     ) {
-        self.init(policy: policy, scheduler: TaskScheduler(), isWanted: isWanted, resend: resend)
+        self.init(policy: .standard, scheduler: TaskScheduler(), isWanted: isWanted, resend: resend)
     }
 
     package init(
@@ -114,7 +113,7 @@ public final class RestrictionKeeper {
         waiting = nil
     }
 
-    public var isWaiting: Bool { waiting != nil }
+    package var isWaiting: Bool { waiting != nil }
 
     private func schedule(_ trigger: Trigger, attempt: Int, generation: Int) {
         let delay = policy.delay(for: trigger, attempt: attempt)

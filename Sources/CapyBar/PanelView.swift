@@ -15,6 +15,8 @@ struct PanelView: View {
     let open: (CubbyController.PanelEntry, Bool) -> Void
     let openVPN: () -> Void
     let openCapture: () -> Void
+    /// Takes typing from the system's text input (`SearchInput`).
+    let searchInput: SearchInput
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -86,6 +88,7 @@ struct PanelView: View {
         }
         .padding(PanelMetrics.padding)
         .frame(width: PanelMetrics.width)
+        .background(SearchInputHost(input: searchInput).accessibilityHidden(true))
     }
 
     private var isReady: Bool { controller.isReady }
@@ -147,41 +150,44 @@ struct PanelView: View {
     }
 }
 
-/// Settings, beside the icons. A small spinner sits under it while an icon opens.
+/// Settings, beside the icons. While an icon opens, a small spinner takes the gear's
+/// place in the same frame, so the panel keeps its size.
 private struct GearButton: View {
     let controller: CubbyController
 
     var body: some View {
-        VStack(spacing: 4) {
-            Button {
-                controller.showsSettings.toggle()
-            } label: {
-                Image(systemName: "gearshape")
-                    .font(.system(size: 15))
-                    .symbolVariant(controller.showsSettings ? .fill : .none)
-                    .foregroundStyle(controller.showsSettings ? Color.accentColor : .secondary)
-                    .frame(width: PanelMetrics.gearWidth, height: PanelMetrics.cell)
-                    // As wide as an icon's plate: the gear's own 20 pt would make a sliver.
-                    .background {
-                        if isFocused {
-                            RoundedRectangle(cornerRadius: 6)
-                                .fill(Color.accentColor.opacity(0.3))
-                                .padding(.horizontal, (PanelMetrics.gearWidth - PanelMetrics.cell) / 2)
-                        }
+        Button {
+            controller.showsSettings.toggle()
+        } label: {
+            glyph
+                .frame(width: PanelMetrics.gearWidth, height: PanelMetrics.cell)
+                // As wide as an icon's plate: the gear's own 20 pt would make a sliver.
+                .background {
+                    if isFocused {
+                        RoundedRectangle(cornerRadius: 6)
+                            .fill(Color.accentColor.opacity(0.3))
+                            .padding(.horizontal, (PanelMetrics.gearWidth - PanelMetrics.cell) / 2)
                     }
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.borderless)
-            .focusable(false)
-            .help(controller.showsSettings ? "Close settings" : "Settings")
-            .accessibilityLabel("Settings")
-            .accessibilityValue(controller.showsSettings ? "Open" : "Closed")
-            // Not for scanning: every open rescans, and a spinner that comes and goes
-            // with it would stretch a one-row panel for a moment. An empty cubby says
-            // "Looking for icons…" instead.
-            if controller.isBusy {
-                ProgressView().controlSize(.mini)
-            }
+                }
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.borderless)
+        .focusable(false)
+        .help(controller.showsSettings ? "Close settings" : "Settings")
+        .accessibilityLabel("Settings")
+        .accessibilityValue(controller.showsSettings ? "Open" : "Closed")
+    }
+
+    /// Not for scanning: every open rescans, and a spinner that comes and goes with it
+    /// would flicker. An empty cubby says "Looking for icons…" instead.
+    @ViewBuilder private var glyph: some View {
+        if controller.isBusy {
+            ProgressView().controlSize(.small)
+        } else {
+            Image(systemName: "gearshape")
+                .font(.system(size: 15))
+                .symbolVariant(controller.showsSettings ? .fill : .none)
+                .foregroundStyle(controller.showsSettings ? Color.accentColor : .secondary)
         }
     }
 
@@ -505,12 +511,20 @@ private struct SearchField: View {
 
     var body: some View {
         VStack(spacing: 8) {
-            HStack(spacing: 8) {
+            // `SearchInput.firstRect` works out where the text sits from this layout.
+            HStack(spacing: SearchInput.fieldSpacing) {
                 Image(systemName: "magnifyingglass")
                     .foregroundStyle(.secondary)
                     .accessibilityHidden(true)
                 HStack(spacing: 0) {
-                    if !query.isEmpty {
+                    if !marked.isEmpty {
+                        // What an input method is still composing, underlined as in any
+                        // text field, after what is already typed.
+                        Text("\(query)\(Text(marked).underline())")
+                            .lineLimit(1)
+                            .truncationMode(.head)
+                            .layoutPriority(1)
+                    } else if !query.isEmpty {
                         Text(query)
                             .lineLimit(1)
                             .truncationMode(.head)
@@ -521,7 +535,7 @@ private struct SearchField: View {
                     // so the name reads as one word and no gap looks like a typed space.
                     Caret(since: lastEdit, isActive: !controller.isRecordingHotkey)
                         .frame(width: completion == nil ? Caret.slot : 0)
-                    if query.isEmpty {
+                    if query.isEmpty && marked.isEmpty {
                         Text("Search").foregroundStyle(.tertiary)
                     } else if let completion {
                         // The rest of the selected icon's name, like Safari's address bar.
@@ -547,20 +561,21 @@ private struct SearchField: View {
                 .focusable(false)
                 .help("Clear (Esc)")
                 .accessibilityLabel("Clear search")
-                .opacity(query.isEmpty ? 0 : 1)
-                .disabled(query.isEmpty)
+                .opacity(query.isEmpty && marked.isEmpty ? 0 : 1)
+                .disabled(query.isEmpty && marked.isEmpty)
             }
             .font(.body)
             Divider()
         }
         .transaction { $0.animation = nil }
-        .onChange(of: query) { lastEdit = Date() }
+        .onChange(of: query + marked) { lastEdit = Date() }
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Search")
-        .accessibilityValue(query)
+        .accessibilityValue(query + marked)
     }
 
     private var query: String { controller.navigator.query }
+    private var marked: String { controller.navigator.markedText }
     private var completion: String? { query.isEmpty ? nil : controller.navigator.completion }
     @State private var lastEdit = Date()
 }

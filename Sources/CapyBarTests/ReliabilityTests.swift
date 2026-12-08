@@ -216,7 +216,7 @@ func reliabilityTests() async {
         restriction.apply(allowing: allowed)
         fake.reply(0)
         let keeper = RestrictionKeeper(
-            policy: fastPolicy, isWanted: { true },
+            policy: fastPolicy, scheduler: TaskScheduler(), isWanted: { true },
             resend: { done in restriction.apply(allowing: allowed, force: true) { done($0 == nil) } })
 
         // MenuBarAgent restarted: the same list goes out again, although it did not change.

@@ -50,6 +50,28 @@ package protocol PressEnvironment: AnyObject {
     func waitUntilClosed(_ windows: Set<CGWindowID>, pid: pid_t)
 }
 
+/// Counts reads of a revealing item's frame. It has settled once the same drawn frame
+/// comes `equalRepeatsNeeded` more times in a row; a read where it is not drawn starts over.
+package struct FrameSettle {
+    private var last: CGRect?
+    private var equalRepeats = 0
+
+    package init() {}
+
+    /// The item is drawn at `frame` on this read. Returns true once it has settled.
+    package mutating func read(_ frame: CGRect) -> Bool {
+        equalRepeats = (frame == last) ? equalRepeats + 1 : 0
+        last = frame
+        return equalRepeats >= ItemPresser.equalRepeatsNeeded
+    }
+
+    /// The item was not found or not drawn on this read.
+    package mutating func missed() {
+        last = nil
+        equalRepeats = 0
+    }
+}
+
 /// Opens another app's status item and waits until its menu closes.
 ///
 /// Runs on its own serial queue: AXPress on an NSMenu-based item blocks until the menu
@@ -59,7 +81,7 @@ package protocol PressEnvironment: AnyObject {
 /// Safety: the synthetic click is the one place CapyBar uses its Accessibility grant to
 /// act on the screen, and the coordinates come from the target app itself. Before
 /// clicking we therefore re-read the frame, require it to sit inside the menu bar, and
-/// hit-test that the element under the point is the menu bar or the target app.
+/// hit-test that the element under the point is the item itself.
 public final class ItemPresser: Sendable {
 
     static let drawTimeout: TimeInterval = 1.5
@@ -174,21 +196,110 @@ public final class ItemPresser: Sendable {
         AppIdentity.isRunning(item.bundleID, pid: item.pid)
     }
 
-    /// Re-resolves the item after the reveal and waits until its frame is inside the
-    /// menu bar and stable for three reads in a row (the reveal animates it into place).
+    /// Re-resolves the item after the reveal and waits until it is drawn where its frame
+    /// says and that frame is stable for three reads in a row (the reveal animates it
+    /// into place).
+    ///
+    /// The frame alone proves nothing: a hidden item keeps the frame it last had in the
+    /// bar. Pressing it before MenuBarAgent draws it again makes MenuBarAgent log
+    /// "Selection requested for unknown item" and stay in menu tracking, which keeps the
+    /// menu bar on screen in full screen until MenuBarAgent restarts.
+    ///
+    /// The hit test waits until MenuBarAgent lists the app again: before that the front
+    /// app's own menu bar answers at the old spot, and a hung front app would hold the
+    /// hit test for the global Accessibility timeout (6 s) on every read. It is asked only
+    /// until the first yes: listing walks all of MenuBarAgent's elements (about 15 ms, up
+    /// to `MenuBarScanner.slotBudget` while it applies an allowlist), and a listed app
+    /// stays listed for the rest of the wait.
     static func waitUntilDrawn(_ item: MenuBarItem) -> DrawnItem? {
         let deadline = Date().addingTimeInterval(drawTimeout)
-        var last: CGRect?
-        var equalRepeats = 0
+        var settle = FrameSettle()
+        var isListed = false
         while Date() < deadline {
+            var drawn: DrawnItem?
             if let element = resolve(item), let frame = MenuBarScanner.frame(of: element), isInMenuBar(frame) {
-                equalRepeats = (frame == last) ? equalRepeats + 1 : 0
-                last = frame
-                if equalRepeats >= equalRepeatsNeeded { return DrawnItem(frame: frame, element: element) }
+                if !isListed { isListed = MenuBarScanner.hasSlot(pid: item.pid) }
+                if isListed, isHitItself(element, frame: frame) { drawn = DrawnItem(frame: frame, element: element) }
+            }
+            if let drawn {
+                if settle.read(drawn.frame) { return drawn }
+            } else {
+                settle.missed()
             }
             Thread.sleep(forTimeInterval: drawPollInterval)
         }
         return nil
+    }
+
+    /// Levels from the hit element up to the item.
+    static let hitParentDepth = 2
+    /// Levels from a MenuBarAgent element down to the app's item it wraps: on macOS 27.2
+    /// two groups wrap each item (see `MenuBarScanner.slotDepth`).
+    static let agentWrapDepth = 2
+
+    /// The element the system finds at the centre of `frame` is the item. Every element
+    /// read here gets the scanner's short timeout; only the hit test itself runs under the
+    /// global one, as a timeout set on the system-wide element would change it for every
+    /// Accessibility call CapyBar makes.
+    static func isHitItself(_ element: AXUIElement, frame: CGRect) -> Bool {
+        var hit: AXUIElement?
+        guard
+            AXUIElementCopyElementAtPosition(
+                AXUIElementCreateSystemWide(), Float(frame.midX), Float(frame.midY), &hit) == .success,
+            let hit
+        else { return false }
+        let agentPID = MenuBarAgentWatch.currentPID()
+        func bounded(_ element: AXUIElement) -> AXUIElement {
+            AXUIElementSetMessagingTimeout(element, MenuBarScanner.messagingTimeout)
+            return element
+        }
+        return isItem(
+            hit: bounded(hit), item: element,
+            isAgent: { element in
+                var pid: pid_t = 0
+                return agentPID != nil && AXUIElementGetPid(element, &pid) == .success && pid == agentPID
+            },
+            parent: { MenuBarScanner.elementAttribute($0, kAXParentAttribute).map(bounded) },
+            children: { MenuBarScanner.elementsAttribute($0, kAXChildrenAttribute).map(bounded) })
+    }
+
+    /// The hit element shows the item: it is the item or lies inside it, or it is one of
+    /// the groups MenuBarAgent wraps the item in (it draws every status item on macOS 27).
+    /// A MenuBarAgent element counts only with the item inside it, as at a hidden item's
+    /// old spot MenuBarAgent may draw a neighbour of the same width. A pid check is not
+    /// enough either: the front app's menu bar answers at its own hidden icon's spot.
+    /// Only MenuBarAgent's own elements are opened, so no app's menus are read. Generic so
+    /// tests can walk a fake tree; for `AXUIElement`, `==` is `CFEqual`.
+    package static func isItem<Element: Equatable>(
+        hit: Element, item: Element,
+        isAgent: (Element) -> Bool,
+        parent: (Element) -> Element?,
+        children: (Element) -> [Element]
+    ) -> Bool {
+        if isWithin(hit, item, parent: parent) { return true }
+        guard isAgent(hit) else { return false }
+        var pending = [(hit, 0)]
+        while let (node, depth) = pending.popLast() {
+            for kid in children(node) {
+                if kid == item { return true }
+                if depth + 1 < agentWrapDepth, isAgent(kid) { pending.append((kid, depth + 1)) }
+            }
+        }
+        return false
+    }
+
+    /// `hit` is `item` or lies at most `hitParentDepth` levels inside it. Generic so tests
+    /// can walk a fake tree; for `AXUIElement`, `==` is `CFEqual`.
+    package static func isWithin<Element: Equatable>(
+        _ hit: Element, _ item: Element, parent: (Element) -> Element?
+    ) -> Bool {
+        var current = hit
+        for _ in 0..<hitParentDepth {
+            if current == item { return true }
+            guard let next = parent(current) else { return false }
+            current = next
+        }
+        return current == item
     }
 
     /// Finds the same item again. An item scanned with a label must still carry that
@@ -227,30 +338,15 @@ public final class ItemPresser: Sendable {
     }
 
     /// Where it is safe to click: re-read right before clicking, inside the menu bar, and
-    /// the element the system finds at that point is the menu bar or the target app.
+    /// the element the system finds at that point is the item itself (see `isItem`).
     /// Returns nil otherwise, so a lying or moved item never turns into a click on
-    /// someone else's window.
+    /// someone else's window or on the front app's own menus.
     static func safeClickPoint(_ item: MenuBarItem) -> CGPoint? {
         guard isSameApp(item), let element = resolve(item),
-            let frame = MenuBarScanner.frame(of: element), isInMenuBar(frame)
+            let frame = MenuBarScanner.frame(of: element), isInMenuBar(frame),
+            isHitItself(element, frame: frame)
         else { return nil }
-        let point = CGPoint(x: frame.midX, y: frame.midY)
-        var hit: AXUIElement?
-        guard
-            AXUIElementCopyElementAtPosition(AXUIElementCreateSystemWide(), Float(point.x), Float(point.y), &hit)
-                == .success, let hit
-        else { return nil }
-        var hitPID: pid_t = 0
-        guard AXUIElementGetPid(hit, &hitPID) == .success else { return nil }
-        // On macOS 27 MenuBarAgent draws every status item, so the element under the
-        // point may belong to it rather than to the app; it routes the click on to the
-        // item there. Anything else under the point (a window, another app) is refused.
-        guard hitPID == item.pid || isMenuBarAgent(hitPID) else { return nil }
-        return point
-    }
-
-    static func isMenuBarAgent(_ pid: pid_t) -> Bool {
-        NSRunningApplication(processIdentifier: pid)?.bundleIdentifier == MenuBarAgentWatch.bundleID
+        return CGPoint(x: frame.midX, y: frame.midY)
     }
 
     // MARK: - Windows (IDs, owner, layer and bounds only: no Screen Recording needed)
