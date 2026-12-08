@@ -225,8 +225,7 @@ final class CubbyController {
     /// `isRepeat`: the key is held down (`PanelNavigator.handle`).
     func handlePanelKey(_ route: PanelKeyRoute, isRepeat: Bool = false) -> PanelNavigator.Effect {
         guard isReady else { return route == .key(.escape) ? .close : .ignored }
-        let rows = settingsRows
-        navigator.setZones(panelZones, rows: rows, tiles: settingsTiles(in: rows))
+        updateNavigatorZones()
         if !hasIconKeys {
             // Without icons there is no search: only Tab, Escape, the arrows (which start
             // at the top) and the keys that work where Tab or the arrows went.
@@ -238,7 +237,7 @@ final class CubbyController {
             }
         }
         switch route {
-        case .passThrough:
+        case .passThrough, .textInput:
             return .ignored
         case .openSearch:
             navigator.openSearch()
@@ -305,8 +304,39 @@ final class CubbyController {
         moveApps(from: IndexSet(integer: row), to: step > 0 ? target + 1 : target)
     }
 
+    private func updateNavigatorZones() {
+        let rows = settingsRows
+        navigator.setZones(panelZones, rows: rows, tiles: settingsTiles(in: rows))
+    }
+
+    /// Typing reaches the search: keys that may type go to the system's text input
+    /// first (`StatusItemController.panelKey`), which hands back the text.
+    var acceptsTyping: Bool { isReady && hasIconKeys }
+
+    /// What an input method is composing, shown in the search field until it is done.
+    func composeSearch(_ text: String) {
+        // Dropping what was composed always goes through, so no underline stays behind.
+        guard acceptsTyping || text.isEmpty else { return }
+        updateNavigatorZones()
+        navigator.setMarkedText(text)
+    }
+
+    /// An input method rewrote what was typed (holding a key to pick an accented letter).
+    func replaceSearch(with text: String) {
+        guard acceptsTyping else { return }
+        updateNavigatorZones()
+        navigator.setQuery(text)
+    }
+
+    /// Drops what an input method is composing, so it never comes back into a search
+    /// that was cleared.
+    @ObservationIgnored var discardComposition: (() -> Void)?
+
     /// The field's clear button.
-    func clearSearch() { navigator.clearSearch() }
+    func clearSearch() {
+        discardComposition?()
+        navigator.clearSearch()
+    }
 
     /// The panel opened: from the shortcut, the search field shows and the first icon is
     /// selected, so typing and Return both work at once.
