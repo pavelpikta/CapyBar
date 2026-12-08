@@ -149,4 +149,4 @@ You decide. Vote ⬆️ for the [ideas](https://github.com/stepn1k/CapyBar/discu
 
 [How it works](docs/HOW_IT_WORKS.md) · [Reliability](docs/RELIABILITY.md) · [Security](SECURITY.md) · [Contributing](CONTRIBUTING.md) · [Questions](https://github.com/stepn1k/CapyBar/discussions) · [Report a bug](https://github.com/stepn1k/CapyBar/issues/new/choose)
 
-CapyBar is [MIT](LICENSE) licensed.
+CapyBar is [MIT](LICENSE) licensed and free. If you'd like to say thanks, there's [Ko-fi](https://ko-fi.com/Q1Z22BJXA9) ☕
