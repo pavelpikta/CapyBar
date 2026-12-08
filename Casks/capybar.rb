@@ -4,8 +4,8 @@
 # The release workflow (.github/workflows/release.yml) sets version and sha256 on
 # every release; don't edit them by hand.
 cask "capybar" do
-  version "0.9.0"
-  sha256 "3bc361d77f38dfe3e3bd7b0bdd3d1dc32718c5e7c725b42324a2e169e011e3d3"
+  version "0.9.1"
+  sha256 "d8c1dfb2ed2a4157e67806799dc2776af82b66ab1d033209e4251eb3075ae315"
 
   url "https://github.com/stepn1k/CapyBar/releases/download/v#{version}/CapyBar.zip"
   name "CapyBar"
