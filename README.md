@@ -30,7 +30,8 @@
 <p align="center">
   <a href="#features">Features</a> ·
   <a href="#install">Install</a> ·
-  <a href="#faq">FAQ</a>
+  <a href="#faq">FAQ</a> ·
+  <a href="#whats-next">What's next</a>
 </p>
 
 <p align="center">
@@ -138,7 +139,19 @@ It can, because CapyBar uses a private part of macOS. If that changes, CapyBar s
 <details>
 <summary><b>How do I uninstall it?</b></summary>
 
-Right-click the capybara and choose Uninstall CapyBar. It removes its settings and permission, then moves itself to the Trash. If you deleted it by hand, also run `defaults delete app.capybar.CapyBar`. Installed with Homebrew? Run `brew uninstall --cask --zap capybar`.
+Right-click the capybara and choose **Uninstall CapyBar**. It removes its settings and permission, then moves itself to the Trash.
+
+Installed with Homebrew:
+
+```bash
+brew uninstall --cask --zap capybar
+```
+
+Deleted the app by hand? Remove its settings too:
+
+```bash
+defaults delete app.capybar.CapyBar
+```
 </details>
 
 ## What's next
