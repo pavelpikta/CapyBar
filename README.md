@@ -141,6 +141,10 @@ It can, because CapyBar uses a private part of macOS. If that changes, CapyBar s
 Right-click the capybara and choose Uninstall CapyBar. It removes its settings and permission, then moves itself to the Trash. If you deleted it by hand, also run `defaults delete app.capybar.CapyBar`. Installed with Homebrew? Run `brew uninstall --cask --zap capybar`.
 </details>
 
+## What's next
+
+You decide. Vote ⬆️ for the [ideas](https://github.com/stepn1k/CapyBar/discussions/categories/ideas?discussions_q=category%3AIdeas+sort%3Atop) you want, or post your own. The ideas with the most votes get built first.
+
 ## More
 
 [How it works](docs/HOW_IT_WORKS.md) · [Reliability](docs/RELIABILITY.md) · [Security](SECURITY.md) · [Contributing](CONTRIBUTING.md) · [Questions](https://github.com/stepn1k/CapyBar/discussions) · [Report a bug](https://github.com/stepn1k/CapyBar/issues/new/choose)
