@@ -38,6 +38,7 @@ scripts/bundle.sh                                                            # b
 | Tests | `CapyBarTests/<Area>Tests.swift`. List new test functions in `suites` in `CapyBarTests/main.swift` (the full run fails if one is missing); throwaway settings via `withTestDefaults`, time via `ManualClock` |
 | Build, CI, releases | `scripts/bundle.sh`, `scripts/next-version.sh`, `.github/workflows/` (the steps are explained in comments in `release.yml`) |
 | App icon | `scripts/make-icon.swift` (compresses with `pngquant` if installed) |
+| Website (stepn1k.github.io/CapyBar) | `site/index.html` (one static page, no build step, no trackers; `site/media` links to `docs/`), deployed by `.github/workflows/pages.yml` |
 
 `CapyBarCore` contains no UI. Put logic there so it can be tested with fakes. `CapyBar` holds the AppKit/SwiftUI app.
 
@@ -58,6 +59,7 @@ scripts/bundle.sh                                                            # b
 1. Lint, tests and build pass (commands above).
 2. Update the docs that your change makes untrue:
    - behaviour users see: README "Features", "Install" and "FAQ", and the "?" tips in `SettingsView.swift`
+   - the website, `site/index.html`: it repeats the README's promises, features, install steps and FAQ, and its hero shows a copy of the panel. Check it whenever an app change or a README edit makes something there untrue (a feature added or removed, a limit, the permission, the download size, the macOS version, an install step, how the panel looks). Most changes don't touch it; only fix what is no longer true, in the same commit.
    - how hiding works: `docs/HOW_IT_WORKS.md`
    - re-hiding after events: `docs/RELIABILITY.md`, plus `scripts/check-reliability.sh agent` on a real Mac
    - permissions, network or stored data: `SECURITY.md`

@@ -1,0 +1,1070 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CapyBar: hide menu bar icons on macOS 27, free and open source</title>
+<meta name="description" content="CapyBar hides the menu bar icons you don't need on macOS 27 and keeps them one click away in a panel under its own icon. Free, open source, native Swift, 0.5 MB. A Bartender, Ice and Hidden Bar alternative.">
+<link rel="canonical" href="https://stepn1k.github.io/CapyBar/">
+<meta name="theme-color" content="#cfe4dc">
+<link rel="icon" type="image/png" href="media/icon.png">
+<link rel="apple-touch-icon" href="media/icon.png">
+
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="CapyBar">
+<meta property="og:title" content="CapyBar: hide the menu bar icons you don't need">
+<meta property="og:description" content="Free and open source menu bar manager for macOS 27. Hidden icons wait in a panel under its own icon.">
+<meta property="og:url" content="https://stepn1k.github.io/CapyBar/">
+<meta property="og:image" content="https://stepn1k.github.io/CapyBar/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A crowded macOS menu bar next to a clean one with a capybara icon.">
+<meta name="twitter:card" content="summary_large_image">
+
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "CapyBar",
+  "operatingSystem": "macOS 27",
+  "applicationCategory": "UtilitiesApplication",
+  "description": "Hides the menu bar icons you don't need on macOS 27. Hidden icons wait in a panel under its own icon.",
+  "url": "https://stepn1k.github.io/CapyBar/",
+  "downloadUrl": "https://github.com/stepn1k/CapyBar/releases/latest/download/CapyBar.zip",
+  "fileSize": "0.5MB",
+  "license": "https://opensource.org/licenses/MIT",
+  "image": "https://stepn1k.github.io/CapyBar/media/icon.png",
+  "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+}
+</script>
+
+<style>
+:root {
+  --ink: #2b1d16;
+  --ink-soft: #5e4a3f;
+  --fur: #b04d30;
+  --fur-dark: #8f3c24;
+  --clay: #d46b47;
+  --belly: #fff4e8;
+  --yuzu: #ffd29a;
+  --water: #e6efea;
+  --water-mid: #cfe4dc;
+  --water-deep: #1e3833;
+  --line: rgba(43, 29, 22, 0.14);
+
+  --display: ui-rounded, "SF Pro Rounded", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --text: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+
+  --bar-h: 37px;
+  --notch-w: 196px;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html { scroll-behavior: smooth; scroll-padding-top: var(--bar-h); -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--water);
+  color: var(--ink);
+  font: 400 1.125rem/1.6 var(--text);
+  -webkit-font-smoothing: antialiased;
+}
+img { max-width: 100%; height: auto; display: block; }
+a {
+  color: var(--fur);
+  text-underline-offset: 0.2em;
+  text-decoration-thickness: 1.5px;
+  text-decoration-color: color-mix(in srgb, currentColor 35%, transparent);
+  transition: color 0.15s ease, text-decoration-color 0.15s ease;
+}
+a:hover { color: var(--fur-dark); text-decoration-color: currentColor; }
+/* Standalone links: no underline until hovered. */
+.bar-left a, .alt, .foot-links a { text-decoration-line: underline; text-decoration-color: transparent; }
+.bar-left a:hover, .alt:hover, .foot-links a:hover { text-decoration-color: currentColor; }
+:focus-visible { outline: 3px solid var(--fur); outline-offset: 3px; border-radius: 6px; }
+.wrap { width: min(1080px, 100% - 48px); margin-inline: auto; }
+.visually-hidden {
+  position: absolute; width: 1px; height: 1px; overflow: hidden;
+  clip: rect(0 0 0 0); white-space: nowrap;
+}
+
+/* ───────── The desktop: wallpaper, menu bar, panel ───────── */
+
+/* The menu bar sits above the header; the header slides under it so the wallpaper shows through. */
+.desk {
+  position: relative;
+  margin-top: calc(-1 * var(--bar-h));
+  padding-top: var(--bar-h);
+  background:
+    radial-gradient(60rem 30rem at 82% -6rem, rgba(255, 210, 154, 0.75), transparent 70%),
+    linear-gradient(180deg, #b9d8ce 0%, var(--water-mid) 45%, var(--water) 100%);
+  padding-bottom: clamp(56px, 9vw, 112px);
+}
+
+.bar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  height: var(--bar-h);
+  background: rgba(255, 255, 255, 0.42);
+  -webkit-backdrop-filter: blur(24px) saturate(1.7);
+  backdrop-filter: blur(24px) saturate(1.7);
+  color: #1d1d1f;
+  font: 500 14px/var(--bar-h) var(--text);
+  user-select: none;
+}
+.bar svg { display: block; }
+
+.notch {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  width: var(--notch-w);
+  height: var(--bar-h);
+  margin-left: calc(var(--notch-w) / -2);
+  background: #000;
+  border-radius: 0 0 12px 12px;
+  z-index: 3;
+}
+
+.bar-left {
+  position: absolute;
+  left: 0;
+  top: 0;
+  right: calc(50% + var(--notch-w) / 2 + 8px);
+  height: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  column-gap: 2px;
+  padding-left: 14px;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.bar-left a {
+  color: inherit;
+  text-decoration: none;
+  padding: 0 9px;
+  border-radius: 6px;
+  line-height: 24px;
+  margin: calc((var(--bar-h) - 24px) / 2) 0;
+  display: flex;
+  align-items: center;
+}
+.bar-left a:hover { color: var(--fur); }
+.bar-left .app { font-weight: 700; }
+
+.bar-right {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: calc(50% + var(--notch-w) / 2);
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding-right: 12px;
+  overflow: hidden;
+}
+.crowd { display: flex; align-items: center; flex-shrink: 0; }
+.glyph {
+  flex-shrink: 0;
+  width: var(--w, 32px);
+  height: 24px;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  transition:
+    width 0.38s cubic-bezier(0.5, 0, 0.3, 1),
+    opacity 0.25s ease,
+    transform 0.38s cubic-bezier(0.5, 0, 0.3, 1);
+  transition-delay: calc(var(--i, 0) * 45ms);
+}
+.glyph img { height: 18px; width: auto; opacity: 0.88; }
+.tucked .crowd .glyph { width: 0; opacity: 0; transform: translateX(14px) scale(0.3); }
+
+.capy {
+  flex-shrink: 0;
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  width: 36px;
+  height: 26px;
+  margin: 0 2px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 7px;
+  cursor: pointer;
+}
+.capy:hover, .capy[aria-expanded="true"] { background: rgba(0, 0, 0, 0.1); }
+.capy:focus-visible { outline-width: 2px; outline-offset: 1px; }
+.capy svg { width: 20px; height: 18px; }
+
+.sys { flex-shrink: 0; padding: 0 7px; display: grid; place-items: center; }
+.sys svg { fill: currentColor; }
+.clock { flex-shrink: 0; padding: 0 4px 0 8px; font-variant-numeric: tabular-nums; }
+
+.hint {
+  position: absolute;
+  z-index: 15;
+  top: calc(var(--bar-h) + 12px);
+  padding: 8px 14px;
+  background: var(--ink);
+  color: var(--belly);
+  font: 500 0.9375rem/1.3 var(--text);
+  border-radius: 10px;
+  white-space: nowrap;
+  opacity: 0;
+  transform: translateY(-4px);
+  transition: opacity 0.3s ease, transform 0.3s ease;
+  pointer-events: none;
+}
+.hint::before {
+  content: "";
+  position: absolute;
+  top: -6px;
+  left: var(--arrow, 50%);
+  margin-left: -6px;
+  border: 6px solid transparent;
+  border-top: 0;
+  border-bottom-color: var(--ink);
+}
+.hint.show { opacity: 1; transform: none; }
+
+/* A copy of CapyBar's panel, at its real sizes (PanelMetrics in PanelNavigator.swift). */
+.panel {
+  position: absolute;
+  z-index: 16;
+  top: calc(var(--bar-h) + 10px);
+  width: 300px;
+  padding: 12px;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  background: #f3f8f5;
+  border-radius: 16px;
+  filter: drop-shadow(0 0 0.5px rgba(0, 0, 0, 0.35)) drop-shadow(0 10px 18px rgba(30, 56, 51, 0.22));
+  transform-origin: var(--arrow, 50%) top;
+  animation: pop 0.28s cubic-bezier(0.2, 0.9, 0.3, 1.12);
+}
+.panel.closing { animation: unpop 0.16s ease-in forwards; }
+.panel[hidden] { display: none; }
+.panel::before {
+  content: "";
+  position: absolute;
+  top: -10px;
+  left: var(--arrow, 50%);
+  width: 26px;
+  height: 10.5px;
+  margin-left: -13px;
+  background: #f3f8f5;
+  clip-path: path("M0 10.5C6 10.5 9.5 1.5 13 1.5C16.5 1.5 20 10.5 26 10.5Z");
+}
+@keyframes pop { from { opacity: 0; transform: translateY(-6px) scale(0.9); } }
+@keyframes unpop { to { opacity: 0; transform: translateY(-4px) scale(0.96); } }
+.tiles {
+  flex: 1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tile {
+  display: block;
+  padding: 4px;
+  border-radius: 6px;
+}
+.tile:hover { background: rgba(0, 0, 0, 0.08); }
+.tile img { width: 24px; height: 24px; }
+.gear {
+  width: 20px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  color: #6e6e73;
+}
+.gear svg { width: 15px; height: 15px; }
+
+.replay {
+  position: absolute;
+  left: 12%;
+  bottom: 16%;
+  appearance: none;
+  border: 0;
+  border-radius: 999px;
+  padding: 8px 14px;
+  background: rgba(255, 255, 255, 0.6);
+  color: var(--ink);
+  font: 600 0.875rem/1 var(--text);
+  cursor: pointer;
+}
+.replay:hover { background: rgba(255, 255, 255, 0.85); }
+.replay[hidden] { display: none; }
+
+/* ───────── Hero copy ───────── */
+
+.hero {
+  padding-top: clamp(56px, 9vw, 112px);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr);
+  gap: clamp(40px, 5vw, 72px);
+  align-items: center;
+}
+
+/* A close-up of the top-right corner of a MacBook screen, where the icons pile up. */
+.screen {
+  position: relative;
+  padding: 12px 12px 0 0;
+  background: #000;
+  border-radius: 0 34px 0 0;
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 7%), linear-gradient(to top, transparent, #000 22%);
+  -webkit-mask-composite: source-in;
+  mask-image: linear-gradient(to right, transparent, #000 7%), linear-gradient(to top, transparent, #000 22%);
+  mask-composite: intersect;
+}
+.screen-wall {
+  height: clamp(290px, 27vw, 340px);
+  border-radius: 0 24px 0 0;
+  overflow: hidden;
+  background:
+    radial-gradient(22rem 14rem at 90% 0, rgba(255, 210, 154, 0.85), transparent 70%),
+    linear-gradient(170deg, #c4e0d7 0%, #8ebdaf 100%);
+}
+.demo-bar {
+  position: relative;
+  top: auto;
+  zoom: 1.45;
+}
+.demo-bar .notch { left: 0; margin-left: -120px; }
+.demo-bar .bar-right { left: 76px; }
+.demo-bar .day { display: none; }
+.hero-icon { width: 80px; height: 80px; margin-bottom: 28px; }
+.hero h1 {
+  font: 700 clamp(2.6rem, 5.4vw, 4.5rem)/1.02 var(--display);
+  letter-spacing: -0.035em;
+  margin: 0 0 24px;
+  max-width: 13ch;
+  text-wrap: balance;
+}
+.lede {
+  font-size: clamp(1.125rem, 1.7vw, 1.3125rem);
+  line-height: 1.55;
+  color: var(--ink-soft);
+  max-width: 34em;
+  margin: 0 0 36px;
+}
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 18px; }
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 56px;
+  padding: 0 26px 0 22px;
+  border-radius: 16px;
+  background: var(--fur);
+  color: var(--belly);
+  font: 650 1.125rem/1 var(--text);
+  text-decoration: none;
+  border: 0;
+  cursor: pointer;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.25) inset, 0 8px 20px -8px rgba(143, 60, 36, 0.7);
+  transition: background-color 0.15s ease, transform 0.15s ease;
+}
+.btn:hover { background: var(--fur-dark); color: var(--belly); }
+.btn:active { transform: translateY(1px); }
+.btn svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+
+.alt { font-weight: 600; color: var(--fur-dark); padding: 8px 4px; }
+.copy {
+  appearance: none;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--yuzu);
+  font: 600 0.9375rem/1 var(--text);
+  padding: 10px 16px;
+  cursor: pointer;
+}
+.copy:hover { background: rgba(255, 255, 255, 0.16); }
+.fine { margin: 18px 0 0; font-size: 0.9375rem; color: var(--ink-soft); }
+/* On a phone, sending the page to a Mac comes first. */
+.share { display: none; }
+.is-phone .share { display: inline-flex; order: -1; }
+.is-phone .actions .alt { display: none; }
+.is-phone .actions .btn:not(.share) {
+  background: transparent;
+  color: var(--fur-dark);
+  box-shadow: inset 0 0 0 2px var(--fur-dark);
+}
+
+/* ───────── Sections ───────── */
+
+section { padding-block: clamp(64px, 9vw, 120px); }
+section + section { border-top: 1px solid var(--line); }
+h2 {
+  font: 700 clamp(1.9rem, 3.6vw, 2.75rem)/1.1 var(--display);
+  letter-spacing: -0.025em;
+  margin: 0 0 16px;
+  max-width: 20ch;
+}
+h3 {
+  font: 700 1.375rem/1.25 var(--display);
+  letter-spacing: -0.01em;
+  margin: 0 0 10px;
+}
+.section-lede { color: var(--ink-soft); max-width: 36em; margin: 0 0 56px; }
+
+.feature {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  gap: clamp(28px, 5vw, 72px);
+  align-items: center;
+}
+.feature + .feature { margin-top: clamp(56px, 8vw, 104px); }
+.feature:nth-of-type(even) .shot { order: 2; }
+.feature p { color: var(--ink-soft); margin: 0; max-width: 28em; }
+.shot {
+  border-radius: 18px;
+  overflow: hidden;
+  background: #fff;
+  border: 1px solid var(--line);
+}
+.shot img { width: 100%; }
+kbd {
+  font: 600 0.8125em/1 var(--text);
+  padding: 3px 7px 4px;
+  border-radius: 6px;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-bottom-width: 2px;
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+.also {
+  margin: clamp(56px, 8vw, 96px) 0 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 28px 40px;
+}
+.also li { padding-top: 18px; border-top: 2px solid var(--ink); }
+.also b { display: block; font: 700 1.125rem/1.3 var(--display); margin-bottom: 4px; }
+.also span { color: var(--ink-soft); font-size: 1rem; }
+
+/* Promises: the four things that stay true. */
+.promises {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 40px clamp(32px, 6vw, 88px);
+  margin: 48px 0 0;
+}
+.promises div { display: grid; grid-template-columns: 44px 1fr; gap: 0 16px; }
+.promises dt { font: 700 1.375rem/1.25 var(--display); grid-column: 2; }
+.promises dd { margin: 6px 0 0; color: var(--ink-soft); grid-column: 2; }
+.promises svg {
+  grid-row: 1 / span 2;
+  width: 44px; height: 44px;
+  padding: 10px;
+  border-radius: 12px;
+  background: var(--belly);
+  color: var(--fur);
+  fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round;
+}
+
+.switch { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(28px, 6vw, 88px); align-items: start; }
+.switch p { color: var(--ink-soft); margin: 0 0 16px; max-width: 32em; }
+
+.steps { margin: 40px 0 0; padding: 0; list-style: none; counter-reset: step; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px; }
+.steps li { counter-increment: step; }
+.steps li::before {
+  content: counter(step);
+  display: grid;
+  place-items: center;
+  width: 40px; height: 40px;
+  margin-bottom: 16px;
+  border-radius: 50%;
+  background: var(--fur);
+  color: var(--belly);
+  font: 700 1.125rem/1 var(--display);
+}
+.steps b { display: block; font: 700 1.25rem/1.3 var(--display); margin-bottom: 4px; }
+.steps span { color: var(--ink-soft); }
+.install-brew { margin-top: 56px; }
+.install-brew p { color: var(--ink-soft); margin: 0 0 14px; }
+.brew-box {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  padding: 16px 16px 16px 22px;
+  border-radius: 16px;
+  background: var(--water-deep);
+}
+.install-brew pre {
+  flex: 1;
+  min-width: 0;
+  margin: 4px 0 0;
+  color: #e3f0eb;
+  font: 500 0.9375rem/1.7 var(--mono);
+  overflow-x: auto;
+}
+
+.faq { max-width: 760px; }
+.faq details { border-bottom: 1px solid var(--line); }
+.faq summary {
+  cursor: pointer;
+  list-style: none;
+  padding: 22px 40px 22px 0;
+  position: relative;
+  font: 650 1.1875rem/1.4 var(--text);
+}
+.faq summary::-webkit-details-marker { display: none; }
+.faq summary::after {
+  content: "";
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  width: 10px; height: 10px;
+  margin-top: -7px;
+  border-right: 2px solid var(--fur);
+  border-bottom: 2px solid var(--fur);
+  transform: rotate(45deg);
+  transition: transform 0.2s ease;
+}
+.faq details[open] summary::after { transform: rotate(-135deg); margin-top: -2px; }
+.faq details p { margin: 0 0 12px; color: var(--ink-soft); max-width: 40em; }
+.faq summary + p { margin-top: -6px; }
+.faq details > :last-child { margin-bottom: 24px; }
+.faq pre {
+  margin: 0 0 16px;
+  padding: 12px 16px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.7);
+  font: 500 0.875rem/1.5 var(--mono);
+  overflow-x: auto;
+}
+.faq pre code { background: none; padding: 0; font-size: inherit; }
+.faq p code, .install-brew p code { font: 500 0.875em var(--mono); background: rgba(255, 255, 255, 0.7); padding: 2px 6px; border-radius: 5px; }
+
+/* ───────── Footer ───────── */
+
+footer { background: var(--water-deep); color: #cfe0da; padding: clamp(56px, 8vw, 96px) 0 48px; }
+footer a { color: var(--yuzu); }
+footer a:hover { color: var(--belly); }
+.foot-cta { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 28px; padding-bottom: 48px; border-bottom: 1px solid rgba(255, 255, 255, 0.14); }
+.foot-cta h2 { color: var(--belly); margin: 0; }
+/* Two groups: ways to say thanks on the left, plain links on the right. */
+.foot-row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 20px 40px; margin: 32px 0 0; }
+.foot-support, .foot-links { display: flex; flex-wrap: wrap; align-items: center; margin: 0; padding: 0; list-style: none; font-size: 1rem; }
+.foot-support { gap: 12px; }
+.foot-links { gap: 10px 28px; }
+.foot-links a { color: #cfe0da; }
+.foot-links a:hover { color: var(--yuzu); }
+/* Star and Ko-fi as small outlined buttons, the way projects usually show a star. */
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 12px;
+  border: 1px solid rgba(255, 210, 154, 0.35);
+  border-radius: 8px;
+  text-decoration: none;
+  transition: color 0.15s ease, border-color 0.15s ease, background-color 0.15s ease;
+}
+.pill:hover { border-color: rgba(255, 244, 232, 0.6); background: rgba(255, 255, 255, 0.06); }
+.pill svg { width: 16px; height: 16px; fill: currentColor; flex-shrink: 0; }
+.pill .cup { fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+.star-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-left: 3px;
+  padding-left: 10px;
+  border-left: 1px solid rgba(255, 210, 154, 0.35);
+  font-variant-numeric: tabular-nums;
+}
+.star-count[hidden] { display: none; }
+.star-count svg { width: 14px; height: 14px; }
+.foot-note { margin: 24px 0 0; font-size: 0.9375rem; color: #9fbab2; }
+
+/* ───────── Small screens ───────── */
+
+/* Menu bar links leave one by one before they would wrap behind the notch. */
+@media (max-width: 960px) { .bar-left .nav-github { display: none; } }
+@media (max-width: 820px) { .bar-left .nav-features { display: none; } }
+@media (max-width: 640px) { .bar-left .nav-faq { display: none; } }
+@media (max-width: 370px) { .bar-left .nav { display: none; } }
+
+@media (max-width: 960px) {
+  .hero { grid-template-columns: minmax(0, 1fr); }
+  .screen { margin-right: -24px; }
+  .demo-bar { zoom: 1.3; }
+}
+@media (max-width: 860px) {
+  .feature, .switch { grid-template-columns: minmax(0, 1fr); }
+  .feature:nth-of-type(even) .shot { order: 0; }
+  .promises, .steps { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 600px) {
+  :root { --notch-w: 104px; --bar-h: 34px; }
+  .wrap { width: min(1080px, 100% - 36px); }
+  .bar { font-size: 13px; }
+  .bar-left { padding-left: 6px; }
+  .bar-left a { padding: 0 5px; }
+  .bar-right { padding-right: 6px; }
+  .sys.battery { display: none; }
+  .clock .day { display: none; }
+  .hero-icon { width: 72px; height: 72px; }
+  .screen { margin-right: -18px; }
+  .demo-bar { zoom: 1.15; }
+  .demo-bar .sys.battery { display: grid; }
+  .btn { width: 100%; justify-content: center; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .glyph, .hint { transition: none; }
+  .panel, .panel.closing { animation: none; }
+}
+</style>
+</head>
+<body>
+
+<!-- A macOS 27 menu bar. The app's own menus are the page's navigation.
+     It sits outside the header so it stays on top for the whole page. -->
+<nav class="bar" id="bar" aria-label="Site">
+  <!-- Narrower windows drop GitHub, then Features, then FAQ, so nothing hides behind the notch (see Small screens). -->
+  <div class="bar-left">
+    <a class="app" href="#top">CapyBar</a>
+    <a class="nav nav-features" href="#features">Features</a>
+    <a class="nav" href="#install">Install</a>
+    <a class="nav nav-faq" href="#faq">FAQ</a>
+    <a class="nav nav-github" href="https://github.com/stepn1k/CapyBar">GitHub</a>
+  </div>
+
+  <div class="notch" aria-hidden="true"></div>
+
+  <div class="bar-right">
+    <div class="crowd" id="crowd" aria-hidden="true"></div>
+    <button class="capy" id="capy" type="button" aria-expanded="false" aria-controls="panel" aria-label="Show hidden icons">
+      <svg viewBox="0 0 20 18" aria-hidden="true"><use href="#capybara"/></svg>
+    </button>
+    <span class="sys" aria-hidden="true">
+      <svg width="17" height="13" viewBox="0 0 17 13"><path d="M8.5 2.6c2.4 0 4.6.9 6.3 2.5L16 3.8A10.6 10.6 0 0 0 8.5.8C5.6.8 3 1.9 1 3.8l1.2 1.3a9 9 0 0 1 6.3-2.5zm0 3.6c1.4 0 2.7.5 3.7 1.4l1.2-1.3a7.3 7.3 0 0 0-9.8 0l1.2 1.3c1-.9 2.3-1.4 3.7-1.4zm0 3.5c-.6 0-1.1.2-1.5.5L8.5 12 10 10.2c-.4-.3-.9-.5-1.5-.5z"/></svg>
+    </span>
+    <span class="sys battery" aria-hidden="true">
+      <svg width="27" height="13" viewBox="0 0 27 13"><rect x="0.75" y="0.75" width="22.5" height="11.5" rx="3.4" fill="none" stroke="currentColor" stroke-opacity=".45" stroke-width="1.2"/><rect x="2.5" y="2.5" width="15" height="8" rx="1.8"/><path d="M24.6 4.3v4.4c.9-.3 1.5-1.2 1.5-2.2s-.6-1.9-1.5-2.2z" fill-opacity=".45"/></svg>
+    </span>
+    <span class="clock" id="clock" aria-hidden="true"><span class="day">Tue Dec 8&nbsp;&nbsp;</span>3:42&nbsp;PM</span>
+  </div>
+</nav>
+
+<header class="desk" id="top">
+  <p class="hint" id="hint" role="status"></p>
+
+  <div class="panel" id="panel" role="dialog" aria-label="Hidden icons" hidden>
+    <ul class="tiles" id="tiles"></ul>
+    <span class="gear" aria-hidden="true">
+      <svg viewBox="0 0 16 16"><path fill="currentColor" stroke="currentColor" stroke-width="0.9" stroke-linejoin="round" fill-rule="evenodd" d="M13.45 6.33L15.24 6.46L15.24 9.54L13.45 9.67L13.03 10.68L14.21 12.03L12.03 14.21L10.68 13.03L9.67 13.45L9.54 15.24L6.46 15.24L6.33 13.45L5.32 13.03L3.97 14.21L1.79 12.03L2.97 10.68L2.55 9.67L0.76 9.54L0.76 6.46L2.55 6.33L2.97 5.32L1.79 3.97L3.97 1.79L5.32 2.97L6.33 2.55L6.46 0.76L9.54 0.76L9.67 2.55L10.68 2.97L12.03 1.79L14.21 3.97L13.03 5.32ZM11 8A3 3 0 1 0 5 8A3 3 0 1 0 11 8Z"/></svg>
+    </span>
+  </div>
+
+  <div class="wrap hero">
+   <div class="hero-copy">
+    <img class="hero-icon" src="media/icon.png" width="256" height="256" alt="">
+    <h1>Hide the menu bar icons you don't need.</h1>
+    <p class="lede">CapyBar takes the apps you pick out of the menu bar and keeps them in a panel under its own icon. The icons that were stuck behind the notch fit again. Free and open source, made for macOS&nbsp;27.</p>
+    <div class="actions">
+      <a class="btn" href="https://github.com/stepn1k/CapyBar/releases/latest/download/CapyBar.zip">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5v11.5M7 10l5 5 5-5M4.5 20h15"/></svg>
+        Download for Mac
+      </a>
+      <a class="alt" href="#install">Install with Homebrew</a>
+      <button class="btn share" type="button" id="share">Send the link to your Mac</button>
+    </div>
+    <p class="fine">0.5 MB. Signed and notarized by Apple.</p>
+   </div>
+    <div class="screen">
+      <div class="screen-wall">
+        <div class="bar demo-bar" id="demo-bar">
+          <div class="notch" aria-hidden="true"></div>
+        </div>
+      </div>
+      <button class="replay" id="replay" type="button" hidden>Put the icons back</button>
+    </div>
+  </div>
+</header>
+
+<main>
+  <section id="features">
+    <div class="wrap">
+      <h2>Your menu bar, back to a few icons</h2>
+      <p class="section-lede">Switch an app on and its icon leaves the menu bar. Everything you hid is still one click away.</p>
+
+      <article class="feature">
+        <div class="shot"><img src="media/demo.gif" width="900" height="684" loading="lazy" alt="Switching on apps in CapyBar's settings removes their icons from the menu bar. Clicking the capybara shows them in a panel."></div>
+        <div>
+          <h3>Hide the icons you pick</h3>
+          <p>Switch an app on in the list and its icon goes. Click the capybara, then an icon, and its menu opens like before. Switch the app off to bring the icon back.</p>
+        </div>
+      </article>
+
+      <article class="feature">
+        <div class="shot"><img src="media/keyboard.gif" width="740" height="380" loading="lazy" alt="The shortcut opens the panel with the search field ready. Typing “sl” shows the rest of “Slack” in grey, Tab fills it in, and Slack is the only icon left."></div>
+        <div>
+          <h3>Search from the keyboard</h3>
+          <p>Set a shortcut, type a few letters of a name, <kbd>Tab</kbd> fills in the rest and <kbd>Return</kbd> opens its menu. It works in any language.</p>
+        </div>
+      </article>
+
+      <article class="feature">
+        <div class="shot"><img src="media/vpn.png" width="740" height="360" loading="lazy" alt="The capybara wears a shield. The panel shows the connected VPN under the hidden icons."></div>
+        <div>
+          <h3>See your VPN</h3>
+          <p>The capybara wears a small shield while a VPN is on. The VPN stays in the panel, even with its own icon hidden.</p>
+        </div>
+      </article>
+
+      <article class="feature">
+        <div class="shot"><img src="media/camera.png" width="740" height="360" loading="lazy" alt="A green dot sits on the capybara. The panel shows a Camera and Microphone row, In Use, under the hidden icons."></div>
+        <div>
+          <h3>Know when the mic or camera is on</h3>
+          <p>An orange dot for the microphone, a green one for the camera. Click the row for video effects and Mic Mode.</p>
+        </div>
+      </article>
+
+      <ul class="also">
+        <li><b>The clock still works</b><span>Click it and Notification Center opens.</span></li>
+        <li><b>Set it up without the mouse</b><span>Arrow keys, <kbd>Space</kbd> to switch a row, <kbd>⌥</kbd><kbd>↑</kbd> to reorder.</span></li>
+        <li><b>Stays put</b><span>Hidden icons stay hidden after sleep, restarts and app updates.</span></li>
+      </ul>
+    </div>
+  </section>
+
+  <section id="good-to-know">
+    <div class="wrap">
+      <h2>Small, quiet and safe to quit</h2>
+      <dl class="promises">
+        <div>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 3 5 14h6l-1 7 8-11h-6z"/></svg>
+          <dt>Light</dt>
+          <dd>Native Swift with no third-party code. A 0.5 MB download that uses no CPU while idle.</dd>
+        </div>
+        <div>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="7.5" r="1.4" fill="currentColor" stroke="none"/><path d="M8.5 10.5h7M12 10.5V18M9.5 18l2.5-3.5 2.5 3.5"/></svg>
+          <dt>One permission</dt>
+          <dd>Accessibility only. No Screen Recording, no Input Monitoring.</dd>
+        </div>
+        <div>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8.5 10.5V7.5a3.5 3.5 0 0 1 7 0v3"/></svg>
+          <dt>Private</dt>
+          <dd>No analytics, no accounts. It goes online only to check for updates, if you allow it.</dd>
+        </div>
+        <div>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.3-5.6"/><path d="M4 4.5V9h4.5"/></svg>
+          <dt>Safe to quit</dt>
+          <dd>Quit CapyBar and every icon comes back. If macOS changes underneath it, it stops hiding instead of breaking your menu bar.</dd>
+        </div>
+      </dl>
+    </div>
+  </section>
+
+  <section id="switching">
+    <div class="wrap switch">
+      <h2>Coming from Bartender, Ice or Hidden Bar?</h2>
+      <div>
+        <p>CapyBar does the main job, choosing which icons are shown, on macOS 27. It's free, native and lightweight, and it needs one permission.</p>
+        <p>It hides whole apps rather than single icons, and keeps them in a panel instead of a second row. What it does next is up to you: <a href="https://github.com/stepn1k/CapyBar/discussions/categories/ideas?discussions_q=category%3AIdeas+sort%3Atop">vote for the ideas you want</a>, and the ones with the most votes get built first.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="install">
+    <div class="wrap">
+      <h2>Install in a minute</h2>
+      <ol class="steps">
+        <li><b>Download and open it</b><span><a href="https://github.com/stepn1k/CapyBar/releases/latest/download/CapyBar.zip">CapyBar.zip</a> moves itself into Applications. It needs macOS&nbsp;27.</span></li>
+        <li><b>Allow Accessibility</b><span>macOS asks once. It's the only permission CapyBar uses.</span></li>
+        <li><b>Pick the apps to hide</b><span>Switch them on in the list. Their icons leave the menu bar right away.</span></li>
+      </ol>
+      <div class="install-brew">
+        <p>Or with <a href="https://brew.sh">Homebrew</a>. <code>brew upgrade --cask capybar</code> keeps it up to date.</p>
+        <div class="brew-box"><pre><code id="brew-cmd">brew tap stepn1k/capybar https://github.com/stepn1k/CapyBar
+brew install --cask stepn1k/capybar/capybar</code></pre><button class="copy" type="button" data-copy="brew-cmd">Copy</button></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="faq">
+    <div class="wrap"><div class="faq">
+      <h2>Questions</h2>
+      <details>
+        <summary>My menu bar icons are hidden behind the notch. How do I get to them?</summary>
+        <p>Hide the icons you don't need every day, and the rest fit next to the notch again. The hidden ones wait in a panel under CapyBar's icon.</p>
+      </details>
+      <details>
+        <summary>Is CapyBar an alternative to Bartender, Ice or Hidden Bar?</summary>
+        <p>Yes, for the main job: choosing which icons are shown. CapyBar is free, native and lightweight. It hides whole apps rather than single icons.</p>
+      </details>
+      <details>
+        <summary>Does clicking the clock still open Notification Center?</summary>
+        <p>Yes, but your hidden icons show while it is open. macOS 27 blocks Notification Center while icons are hidden, so CapyBar brings them back until you close it. A two-finger swipe from the right edge of the trackpad opens it without showing them.</p>
+      </details>
+      <details>
+        <summary>Why did Focus or Now Playing disappear from the menu bar?</summary>
+        <p>While any app is hidden, macOS also hides some of its own icons, like Focus and Now Playing.</p>
+      </details>
+      <details>
+        <summary>Can a macOS update break CapyBar?</summary>
+        <p>It can, because CapyBar uses a private part of macOS. If that changes, CapyBar stops hiding and every icon stays visible until CapyBar is updated.</p>
+      </details>
+      <details>
+        <summary>Is it really free?</summary>
+        <p>Yes. CapyBar is MIT licensed, with no trial, no ads and no account. If you'd like to say thanks, there's <a href="https://ko-fi.com/Q1Z22BJXA9">Ko-fi</a>.</p>
+      </details>
+      <details>
+        <summary>How do I uninstall it?</summary>
+        <p>Right-click the capybara and choose <b>Uninstall CapyBar</b>. It removes its settings and permission, then moves itself to the Trash.</p>
+        <p>Installed with Homebrew:</p>
+        <pre><code>brew uninstall --cask --zap capybar</code></pre>
+        <p>Deleted the app by hand? Remove its settings too:</p>
+        <pre><code>defaults delete app.capybar.CapyBar</code></pre>
+      </details>
+    </div></div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <div class="foot-cta">
+      <h2>Give your menu bar some room.</h2>
+      <a class="btn" href="https://github.com/stepn1k/CapyBar/releases/latest/download/CapyBar.zip">Download CapyBar</a>
+    </div>
+    <div class="foot-row">
+      <ul class="foot-support">
+        <li><a class="pill" href="https://github.com/stepn1k/CapyBar">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0c4.42 0 8 3.58 8 8a8.013 8.013 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A7.995 7.995 0 0 1 0 8c0-4.42 3.58-8 8-8Z"/></svg>
+          <span>GitHub</span>
+          <span class="star-count" id="star-count" hidden><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 .25a.75.75 0 0 1 .673.418l1.882 3.815 4.21.612a.75.75 0 0 1 .416 1.279l-3.046 2.97.719 4.192a.751.751 0 0 1-1.088.791L8 12.347l-3.766 1.98a.75.75 0 0 1-1.088-.79l.72-4.194L.818 6.374a.75.75 0 0 1 .416-1.28l4.21-.611L7.327.668A.75.75 0 0 1 8 .25Zm0 2.445L6.615 5.5a.75.75 0 0 1-.564.41l-3.097.45 2.24 2.184a.75.75 0 0 1 .216.664l-.528 3.084 2.769-1.456a.75.75 0 0 1 .698 0l2.77 1.456-.53-3.084a.75.75 0 0 1 .216-.664l2.24-2.183-3.096-.45a.75.75 0 0 1-.564-.41L8 2.694Z"/></svg><span class="star-num"></span><span class="visually-hidden"> stars</span></span>
+        </a></li>
+        <li><a class="pill" href="https://ko-fi.com/Q1Z22BJXA9">
+          <svg class="cup" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 6.5h8.5v3.5a3.5 3.5 0 0 1-3.5 3.5h-1.5a3.5 3.5 0 0 1-3.5-3.5zM11 7.5h.8a1.9 1.9 0 0 1 0 3.8H10.6M5.5 2v2.2M8 2v2.2"/></svg>
+          <span>Say thanks<span class="visually-hidden"> on Ko-fi</span></span>
+        </a></li>
+      </ul>
+      <ul class="foot-links">
+        <li><a href="https://github.com/stepn1k/CapyBar/discussions/categories/ideas?discussions_q=category%3AIdeas+sort%3Atop">Vote for ideas</a></li>
+        <li><a href="https://github.com/stepn1k/CapyBar/blob/main/docs/HOW_IT_WORKS.md">How it works</a></li>
+        <li><a href="https://github.com/stepn1k/CapyBar/blob/main/SECURITY.md">Security</a></li>
+        <li><a href="https://github.com/stepn1k/CapyBar/issues/new/choose">Report a bug</a></li>
+      </ul>
+    </div>
+    <p class="foot-note">MIT licensed. No cookies, no trackers.</p>
+  </div>
+</footer>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <!-- The menu bar capybara from Sources/CapyBar/CapybaraIcon.swift, in profile. -->
+    <mask id="capy-holes" maskUnits="userSpaceOnUse" x="0" y="0" width="20" height="18">
+      <rect width="20" height="18" fill="#fff"/>
+      <circle cx="6.65" cy="5.25" r="0.65" fill="#000"/>
+      <circle cx="2.35" cy="6.85" r="0.45" fill="#000"/>
+    </mask>
+    <g id="capybara" fill="currentColor" mask="url(#capy-holes)">
+      <path d="M8.5 3.4C9.3 3.4 9.6 3.5 10.2 3.7C14.8 4.4 18.8 7.4 18.9 12.2C19 15 18.2 16.7 17.2 17L14.4 17C14.3 16 13.9 15.2 13.2 15L11 14.9L10.6 17L8.4 17C8.5 15 8.2 12.9 7.3 11.8L7 8Z"/>
+      <path d="M1.3 7.6C1.3 5 3.6 3.1 6.4 3C7.8 2.95 9 3.2 10.2 3.7C10.2 7 8.4 10.5 7.3 11.8C6.3 10.9 5 10.7 3.8 10.4C2.3 10 1.3 9.2 1.3 7.6Z"/>
+      <circle cx="9.15" cy="2.75" r="1.15"/>
+    </g>
+  </defs>
+</svg>
+
+<script>
+(() => {
+  // Real menu bar apps. Their icons and menu bar glyphs come from the apps' own bundles;
+  // `bar` is the glyph's width in points at 18 pt tall, for the ones that have one.
+  const apps = [
+    ["Slack", "slack"], ["Telegram", "telegram"], ["Docker", "docker", 24], ["Claude", "claude", 18],
+    ["ChatGPT", "chatgpt", 18], ["Shottr", "shottr", 18], ["LuLu", "lulu", 18], ["Tot", "tot", 20],
+    ["PasteNow", "pastenow", 18], ["Pritunl", "pritunl"], ["Toggle VPN", "togglevpn"], ["Steam", "steam"],
+  ];
+  const inBar = apps.filter((a) => a[2]);
+
+  const crowd = document.getElementById("crowd");
+  const tiles = document.getElementById("tiles");
+  crowd.innerHTML = inBar.map(([name, slug, w], i) =>
+    `<span class="glyph" style="--w:${w + 16}px;--i:${inBar.length - 1 - i}"><img src="apps/${slug}-bar.png" alt=""></span>`).join("");
+  tiles.innerHTML = apps.map(([name, slug]) =>
+    `<li><span class="tile" title="${name}"><img src="apps/${slug}.png" alt="${name}"></span></li>`).join("");
+
+  // The close-up in the hero shows the same right half of the menu bar, bigger.
+  const demoRight = document.querySelector(".bar .bar-right").cloneNode(true);
+  demoRight.querySelectorAll("[id]").forEach((el) => el.removeAttribute("id"));
+  const demoBar = document.getElementById("demo-bar");
+  demoBar.append(demoRight);
+  const demoCapy = demoRight.querySelector(".capy");
+
+  // The clock shows the visitor's time, like the real one.
+  const tick = () => {
+    const now = new Date();
+    const day = now.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" }).replace(",", "");
+    const time = now.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
+    for (const clock of document.querySelectorAll(".clock")) {
+      clock.innerHTML = `<span class="day">${day}&nbsp;&nbsp;</span>${time.replace(" ", "&nbsp;")}`;
+    }
+    setTimeout(tick, 60000 - (Date.now() % 60000));
+  };
+  tick();
+
+  // The one orchestrated moment: the crowded bar empties into the capybara.
+  const desk = document.getElementById("top");
+  const capy = document.getElementById("capy");
+  let anchorCapy = demoCapy;
+  const hint = document.getElementById("hint");
+  const panel = document.getElementById("panel");
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  // `tucked` sits on <body> because the menu bar is outside the header.
+  const page = document.body;
+
+  // Places a popover under a capybara, its arrow on the capybara's centre.
+  const anchor = (el) => {
+    const r = anchorCapy.getBoundingClientRect();
+    const d = desk.getBoundingClientRect();
+    const centre = r.left + r.width / 2 - d.left;
+    // The panel under the close-up is drawn at the close-up's scale, like the bar above it.
+    const z = el === panel && anchorCapy === demoCapy ? parseFloat(getComputedStyle(demoBar).zoom) || 1 : 1;
+    el.style.zoom = z;
+    const w = el.offsetWidth * z;
+    const left = Math.max(12, Math.min(centre - w / 2, d.width - w - 12));
+    el.style.left = `${left / z}px`;
+    el.style.top = `${(r.bottom - d.top + 10 * z) / z}px`;
+    el.style.setProperty("--arrow", `${(centre - left) / z}px`);
+  };
+
+  const showHint = () => {
+    if (!panel.hidden) return;
+    anchorCapy = demoCapy;
+    const verb = matchMedia("(pointer: coarse)").matches ? "Tap" : "Click";
+    hint.textContent = `The icons went into the capybara. ${verb} it.`;
+    anchor(hint);
+    hint.classList.add("show");
+  };
+  const hideHint = () => hint.classList.remove("show");
+
+  const tuck = () => {
+    page.classList.add("tucked");
+    const total = reduced ? 0 : 380 + (apps.length - 1) * 45;
+    setTimeout(() => {
+      setTimeout(showHint, reduced ? 0 : 300);
+      replay.hidden = false;
+    }, total);
+  };
+  const replay = document.getElementById("replay");
+  replay.addEventListener("click", (e) => {
+    e.stopPropagation();
+    setOpen(false);
+    hideHint();
+    replay.hidden = true;
+    page.classList.remove("tucked");
+    setTimeout(tuck, reduced ? 600 : 1500);
+  });
+  // Play it once the close-up is on screen: on a phone it sits below the fold.
+  const seen = new IntersectionObserver((entries) => {
+    if (!entries.some((e) => e.isIntersecting)) return;
+    seen.disconnect();
+    setTimeout(tuck, reduced ? 600 : 1300);
+  }, { threshold: 0.6 });
+  seen.observe(document.querySelector(".screen"));
+
+  let closing;
+  const setOpen = (open, from = anchorCapy) => {
+    clearTimeout(closing);
+    panel.classList.remove("closing");
+    if (!open) {
+      if (!panel.hidden && !reduced) {
+        panel.classList.add("closing");
+        closing = setTimeout(() => { panel.hidden = true; panel.classList.remove("closing"); }, 160);
+      } else {
+        panel.hidden = true;
+      }
+    } else {
+      panel.hidden = false;
+    }
+    for (const c of [capy, demoCapy]) c.setAttribute("aria-expanded", String(open && c === from));
+    if (open) {
+      anchorCapy = from;
+      page.classList.add("tucked");
+      hideHint();
+      anchor(panel);
+    }
+  };
+  for (const c of [capy, demoCapy]) {
+    c.addEventListener("click", (e) => {
+      e.stopPropagation();
+      setOpen(panel.hidden || anchorCapy !== c, c);
+    });
+  }
+  panel.addEventListener("click", (e) => e.stopPropagation());
+  document.addEventListener("click", () => { if (!panel.hidden) setOpen(false); });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && !panel.hidden) { setOpen(false); anchorCapy.focus(); }
+  });
+  addEventListener("resize", () => {
+    if (!panel.hidden) anchor(panel);
+    if (hint.classList.contains("show")) anchor(hint);
+  });
+  // The top bar sticks while the page scrolls; a popover under it would not.
+  addEventListener("scroll", () => {
+    if (!panel.hidden && anchorCapy === capy) setOpen(false);
+  }, { passive: true });
+
+  // Copy buttons.
+  document.querySelectorAll("[data-copy]").forEach((button) => {
+    button.addEventListener("click", async () => {
+      const text = document.getElementById(button.dataset.copy).textContent;
+      try {
+        await navigator.clipboard.writeText(text);
+        button.textContent = "Copied";
+      } catch {
+        button.textContent = "Select and copy";
+      }
+      setTimeout(() => { button.textContent = "Copy"; }, 1800);
+    });
+  });
+
+  // Visitors from a phone can't install a Mac app: offer to send the page to their Mac.
+  const onPhone = matchMedia("(pointer: coarse)").matches && !/Macintosh/.test(navigator.userAgent);
+  if (onPhone) {
+    document.body.classList.add("is-phone");
+    const share = document.getElementById("share");
+    share.addEventListener("click", async () => {
+      const url = "https://stepn1k.github.io/CapyBar/";
+      if (navigator.share) {
+        try { await navigator.share({ title: "CapyBar for macOS 27", url }); } catch {}
+      } else {
+        try { await navigator.clipboard.writeText(url); share.textContent = "Link copied"; } catch {}
+      }
+    });
+  }
+
+  // Stars, if GitHub answers. The page works the same without them.
+  fetch("https://api.github.com/repos/stepn1k/CapyBar")
+    .then((r) => (r.ok ? r.json() : null))
+    .then((repo) => {
+      if (repo && repo.stargazers_count) {
+        const count = document.getElementById("star-count");
+        count.querySelector(".star-num").textContent = repo.stargazers_count.toLocaleString("en-US");
+        count.hidden = false;
+      }
+    })
+    .catch(() => {});
+})();
+</script>
+</body>
+</html>
