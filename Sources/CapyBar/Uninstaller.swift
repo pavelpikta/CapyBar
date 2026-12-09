@@ -13,11 +13,11 @@ enum Uninstaller {
         var message: String {
             switch self {
             case .notABundle:
-                "Nothing to uninstall: the CapyBar app was not found."
+                String(localized: "Nothing to uninstall: the CapyBar app was not found.")
             case .permissionsNotReset(let details):
-                "Couldn’t uninstall CapyBar: \(details)"
+                String(localized: "Couldn’t uninstall CapyBar: \(details)")
             case .notTrashed(let details):
-                "Couldn’t move CapyBar to the Trash: \(details). Drag it there yourself."
+                String(localized: "Couldn’t move CapyBar to the Trash: \(details). Drag it there yourself.")
             }
         }
     }
@@ -64,6 +64,6 @@ enum Uninstaller {
         guard process.terminationStatus != 0 else { return nil }
         let output = String(decoding: stderr.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
             .trimmingCharacters(in: .whitespacesAndNewlines)
-        return output.isEmpty ? "exit code \(process.terminationStatus)" : output
+        return output.isEmpty ? String(localized: "exit code \(process.terminationStatus)") : output
     }
 }

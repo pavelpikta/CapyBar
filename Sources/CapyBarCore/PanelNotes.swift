@@ -51,7 +51,7 @@ public struct PanelNotes: Equatable, Sendable {
         var lines: [String] = []
         if !newlyHidden.isEmpty {
             let names = newlyHidden.values.sorted { $0.localizedStandardCompare($1) == .orderedAscending }
-            lines.append("Now hidden: \(names.joined(separator: ", ")).")
+            lines.append(String(localized: "Now hidden: \(names.joined(separator: ", "))."))
         }
         if let report { lines.append(report.text) }
         return lines

@@ -56,7 +56,7 @@ struct PanelView: View {
                 }
                 // What holds right now first, then the latest news (gone once the panel closes).
                 ForEach(lines, id: \.self) { line in
-                    Text(line)
+                    Text(verbatim: line)
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -64,7 +64,7 @@ struct PanelView: View {
                 if controller.canMoveToApplications, let message = controller.installMessage {
                     // Centred, the reason above the way out, like the Accessibility notice.
                     VStack(spacing: 8) {
-                        Text(message)
+                        Text(verbatim: message)
                             .font(.caption)
                             .foregroundStyle(.secondary)
                             .multilineTextAlignment(.center)
@@ -251,7 +251,7 @@ private struct IconGrid: View {
                     // A right click (or Control-click) opens the item's own right-click menu,
                     // as it would in the menu bar.
                     .overlay(SecondaryClickCatcher { open(entry, true) })
-                    .help(entry.isRunning ? entry.title : "\(entry.title). Click to open it.")
+                    .help(entry.isRunning ? entry.title : String(localized: "\(entry.title). Click to open it."))
                     .accessibilityLabel(entry.title)
                     // VoiceOver's "show menu" (VO-Shift-M) is its right click.
                     .accessibilityAction(.showMenu) { open(entry, true) }
@@ -337,7 +337,9 @@ private struct VPNRow: View {
             isFocused: isFocused)
     }
 
-    private var state: String { vpn.isConnected ? "Connected" : "Not Connected" }
+    private var state: String {
+        vpn.isConnected ? String(localized: "Connected") : String(localized: "Not Connected")
+    }
 }
 
 /// A camera or microphone in use, as macOS's green or orange pill says, which hiding
@@ -355,7 +357,7 @@ private struct CaptureRow: View {
                 symbolColor: .white,
                 circleColor: capture.dot.map { Color(nsColor: $0.color) } ?? .clear,
                 title: capture.title,
-                subtitle: "In Use",
+                subtitle: String(localized: "In Use"),
                 trailingSymbol: "chevron.right",
                 isFocused: isFocused)
         }
@@ -376,7 +378,7 @@ private struct EmptyCubby: View {
         if controller.showsChooseApps {
             // One row, as tall as a row of icons, so the gear sits level with both.
             HStack(spacing: PanelMetrics.gearSpacing) {
-                Text(text).foregroundStyle(.secondary)
+                Text(verbatim: text).foregroundStyle(.secondary)
                 Spacer(minLength: 0)
                 Button("Choose Apps…") { controller.showsSettings = true }
                     .controlSize(.small)
@@ -385,7 +387,7 @@ private struct EmptyCubby: View {
             }
             .frame(minHeight: PanelMetrics.cell)
         } else {
-            Text(text)
+            Text(verbatim: text)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
                 .alignedWithGear()
@@ -393,11 +395,11 @@ private struct EmptyCubby: View {
     }
 
     private var text: String {
-        if controller.isScanning { return "Looking for icons…" }
-        if !controller.hidden.isEmpty { return "None of the hidden apps are running right now." }
+        if controller.isScanning { return String(localized: "Looking for icons…") }
+        if !controller.hidden.isEmpty { return String(localized: "None of the hidden apps are running right now.") }
         return controller.showsSettings
-            ? "Turn on the apps to hide below."
-            : "Nothing hidden yet."
+            ? String(localized: "Turn on the apps to hide below.")
+            : String(localized: "Nothing hidden yet.")
     }
 }
 
@@ -415,8 +417,8 @@ private struct UpdateRow: View {
                 symbol: "arrow.down",
                 symbolColor: .accentColor,
                 circleColor: .accentColor.opacity(0.15),
-                title: "Update to \(version)",
-                subtitle: "Opens the download page",
+                title: String(localized: "Update to \(version)"),
+                subtitle: String(localized: "Opens the download page"),
                 // It leaves for the browser.
                 trailingSymbol: "arrow.up.right",
                 isFocused: isFocused)
@@ -453,10 +455,10 @@ private struct PanelRow: View {
                 .frame(width: 24, height: 24)
                 .background(circleColor, in: Circle())
             VStack(alignment: .leading, spacing: 1) {
-                Text(title)
+                Text(verbatim: title)
                     .lineLimit(1)
                     .truncationMode(.tail)
-                Text(subtitle)
+                Text(verbatim: subtitle)
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -485,13 +487,14 @@ private struct PanelRow: View {
 }
 
 struct VersionLabel: View {
-    static let text = "Version \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?")"
+    static let text = String(
+        localized: "Version \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?")")
     /// Off where the panel already shows the update row above.
     var showsUpdate = true
 
     var body: some View {
         HStack(spacing: 6) {
-            Text(Self.text)
+            Text(verbatim: Self.text)
                 .foregroundStyle(.tertiary)
                 .textSelection(.enabled)
             if showsUpdate, let update = Updater.shared.available {
@@ -619,8 +622,8 @@ private struct Caret: View {
 
 private struct Notice<Action: View>: View {
     let symbol: String
-    let title: String
-    let detail: String
+    let title: LocalizedStringResource
+    let detail: LocalizedStringResource
     @ViewBuilder var action: Action
 
     var body: some View {
@@ -646,7 +649,7 @@ private struct Notice<Action: View>: View {
 }
 
 extension Notice where Action == EmptyView {
-    init(symbol: String, title: String, detail: String) {
+    init(symbol: String, title: LocalizedStringResource, detail: LocalizedStringResource) {
         self.init(symbol: symbol, title: title, detail: detail) { EmptyView() }
     }
 }

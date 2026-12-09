@@ -30,18 +30,18 @@ public struct CaptureStatus: Equatable, Sendable {
     /// The panel row's title.
     public var title: String {
         switch (camera, microphone) {
-        case (true, true): "Camera and Microphone"
-        case (true, false): "Camera"
-        default: "Microphone"
+        case (true, true): String(localized: "Camera and Microphone")
+        case (true, false): String(localized: "Camera")
+        default: String(localized: "Microphone")
         }
     }
 
     /// For the capybara's tooltip and VoiceOver; nil while nothing is in use.
     public var statusLine: String? {
         switch (camera, microphone) {
-        case (true, true): "Camera and microphone in use"
-        case (true, false): "Camera in use"
-        case (false, true): "Microphone in use"
+        case (true, true): String(localized: "Camera and microphone in use")
+        case (true, false): String(localized: "Camera in use")
+        case (false, true): String(localized: "Microphone in use")
         case (false, false): nil
         }
     }

@@ -206,7 +206,7 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
 
     private var statusLines: [String] {
         var lines: [String] = []
-        if let vpn = controller.vpn, vpn.isConnected { lines.append("\(vpn.name) connected") }
+        if let vpn = controller.vpn, vpn.isConnected { lines.append(String(localized: "\(vpn.name) connected")) }
         if let line = controller.capture.statusLine { lines.append(line) }
         return lines
     }
@@ -325,7 +325,7 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
         // the quiet place where Mac users look for one.
         if !controller.isPaused, !controller.panelEntries.isEmpty || controller.hotkey != nil {
             let search = menu.addItem(
-                withTitle: "Search Hidden Icons", action: #selector(searchChosen), keyEquivalent: "")
+                withTitle: String(localized: "Search Hidden Icons"), action: #selector(searchChosen), keyEquivalent: "")
             search.target = self
             if let hotkey = controller.hotkey {
                 search.keyEquivalent = hotkey.menuKeyEquivalent
@@ -334,30 +334,38 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
             menu.addItem(.separator())
         }
         if controller.isPaused {
-            menu.addItem(withTitle: "Hide Icons Again", action: #selector(resume), keyEquivalent: "").target = self
+            menu.addItem(withTitle: String(localized: "Hide Icons Again"), action: #selector(resume), keyEquivalent: "")
+                .target = self
         } else {
-            menu.addItem(withTitle: "Show All Icons", action: #selector(pause), keyEquivalent: "").target = self
+            menu.addItem(withTitle: String(localized: "Show All Icons"), action: #selector(pause), keyEquivalent: "")
+                .target = self
         }
-        menu.addItem(withTitle: "Settings…", action: #selector(settingsChosen), keyEquivalent: ",").target = self
+        menu.addItem(withTitle: String(localized: "Settings…"), action: #selector(settingsChosen), keyEquivalent: ",")
+            .target = self
         let updater = Updater.shared
         if let update = updater.available {
             menu.addItem(
-                withTitle: "Download CapyBar \(update.version)", action: #selector(downloadUpdate), keyEquivalent: ""
+                withTitle: String(localized: "Download CapyBar \(update.version)"), action: #selector(downloadUpdate),
+                keyEquivalent: ""
             ).target = self
         } else {
             let item = menu.addItem(
-                withTitle: updater.isChecking ? "Checking for Updates…" : "Check for Updates…",
+                withTitle: updater.isChecking
+                    ? String(localized: "Checking for Updates…") : String(localized: "Check for Updates…"),
                 action: #selector(checkForUpdates), keyEquivalent: "")
             item.target = self
             item.isEnabled = !updater.isChecking
         }
         menu.addItem(.separator())
-        menu.addItem(withTitle: "Uninstall CapyBar…", action: #selector(uninstallChosen), keyEquivalent: "")
-            .target = self
+        menu.addItem(
+            withTitle: String(localized: "Uninstall CapyBar…"), action: #selector(uninstallChosen), keyEquivalent: ""
+        )
+        .target = self
         // Apart from Quit, so a slip from the frequent item never lands on the rare one.
         menu.addItem(.separator())
         menu.addItem(
-            withTitle: "Quit CapyBar", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+            withTitle: String(localized: "Quit CapyBar"), action: #selector(NSApplication.terminate(_:)),
+            keyEquivalent: "q")
         // Let the system place the menu under the status item. A manual popUp(at:) from
         // the button's bounds lands inside the menu bar (the button is shorter than the
         // bar), so AppKit clips the first item behind a scroll arrow.
@@ -389,13 +397,14 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
         NSApp.activate()
         let alert = NSAlert()
         alert.alertStyle = .warning
-        alert.messageText = "Uninstall CapyBar?"
-        alert.informativeText = "All icons come back to the menu bar. CapyBar and its settings move to the Trash."
+        alert.messageText = String(localized: "Uninstall CapyBar?")
+        alert.informativeText = String(
+            localized: "All icons come back to the menu bar. CapyBar and its settings move to the Trash.")
         // No default button, so Return can't trash the app by accident; Esc still cancels.
-        let trash = alert.addButton(withTitle: "Move to Trash")
+        let trash = alert.addButton(withTitle: String(localized: "Move to Trash"))
         trash.hasDestructiveAction = true
         trash.keyEquivalent = ""
-        alert.addButton(withTitle: "Cancel")
+        alert.addButton(withTitle: String(localized: "Cancel"))
         guard alert.runModal() == .alertFirstButtonReturn else { return }
         Task {
             // On success CapyBar has already quit.

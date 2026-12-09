@@ -28,6 +28,7 @@ let suites: [(name: String, run: @MainActor () async -> Void)] = [
     ("menuBarAgentWatchTests", { menuBarAgentWatchTests() }),
     ("restrictionTests", { await restrictionTests() }),
     ("reliabilityTests", { await reliabilityTests() }),
+    ("localizationTests", { localizationTests() }),
 ]
 
 /// Suite functions declared in this folder's files: top-level, non-private `func …Tests()`.

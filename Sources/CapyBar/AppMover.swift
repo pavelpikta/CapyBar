@@ -18,12 +18,14 @@ enum AppMover {
         var message: String {
             switch self {
             case .otherApp:
-                "Couldn’t move CapyBar to Applications: another app named CapyBar is already there."
+                String(localized: "Couldn’t move CapyBar to Applications: another app named CapyBar is already there.")
             case .notWritable:
-                "Couldn’t move CapyBar to Applications: macOS didn’t allow it. "
-                    + "Drag CapyBar into Applications in Finder and open it from there."
+                String(
+                    localized:
+                        "Couldn’t move CapyBar to Applications: macOS didn’t allow it. Drag CapyBar into Applications in Finder and open it from there."
+                )
             case .failed(let details):
-                "Couldn’t move CapyBar to Applications: \(details)"
+                String(localized: "Couldn’t move CapyBar to Applications: \(details)")
             }
         }
     }
@@ -50,14 +52,14 @@ enum AppMover {
     /// has quit. An installed copy that is as new or newer is kept and started instead.
     /// Returns nil on success: the caller must quit right away.
     static func moveAndRelaunch(bundleID: String) -> Failure? {
-        guard canMove(bundleID: bundleID) else { return .failed("this copy isn’t an app bundle.") }
+        guard canMove(bundleID: bundleID) else { return .failed(String(localized: "this copy isn’t an app bundle.")) }
         let running = Bundle.main.bundleURL
         let source = originalURL(of: running)
         let destination = URL(fileURLWithPath: InstallLocation.installedPath)
         let fm = FileManager.default
 
         if (try? fm.destinationOfSymbolicLink(atPath: destination.path)) != nil {
-            return .failed("\(destination.path) is a link.")
+            return .failed(String(localized: "\(destination.path) is a link."))
         }
         let installed = fm.fileExists(atPath: destination.path) ? Bundle(url: destination) : nil
         if fm.fileExists(atPath: destination.path), installed?.bundleIdentifier != bundleID {
@@ -71,7 +73,7 @@ enum AppMover {
             // An older or the same download opened again: never downgrade.
             logger.info("installed copy is as new or newer, switching to it")
             forget(source, running)
-            return relaunch(destination) ? nil : .failed("couldn’t open the copy in Applications.")
+            return relaunch(destination) ? nil : .failed(String(localized: "couldn’t open the copy in Applications."))
         }
 
         // Copy and check everything before touching the installed copy, so a failure
@@ -91,7 +93,7 @@ enum AppMover {
         guard isSameCode(as: staged) else {
             try? fm.removeItem(at: staged)
             logger.error("staged copy differs from the running code")
-            return .failed("the downloaded copy changed while CapyBar was running.")
+            return .failed(String(localized: "the downloaded copy changed while CapyBar was running."))
         }
         // Copied by Finder, the bundle would lose the flag; copied here it keeps it, and
         // Gatekeeper would translocate the installed copy again.
@@ -116,7 +118,8 @@ enum AppMover {
         LSRegisterURL(destination as CFURL, true)
         logger.info("installed at \(destination.path, privacy: .public), relaunching")
         guard relaunch(destination) else {
-            return .failed("CapyBar is there now, but couldn’t reopen. Quit it and open it from Applications.")
+            return .failed(
+                String(localized: "CapyBar is there now, but couldn’t reopen. Quit it and open it from Applications."))
         }
         return nil
     }

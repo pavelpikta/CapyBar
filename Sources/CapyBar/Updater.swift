@@ -79,21 +79,21 @@ final class Updater {
         let installed = current?.version ?? "?"
         switch result {
         case .success(let latest) where available == latest:
-            alert.messageText = "CapyBar \(latest.version) is available"
-            alert.informativeText = """
-                You have \(installed). Download the new version and open it: it replaces \
-                this one in Applications.
-                """
-            alert.addButton(withTitle: "Download")
-            alert.addButton(withTitle: "Later")
+            alert.messageText = String(localized: "CapyBar \(latest.version) is available")
+            alert.informativeText = String(
+                localized:
+                    "You have \(installed). Download the new version and open it: it replaces this one in Applications."
+            )
+            alert.addButton(withTitle: String(localized: "Download"))
+            alert.addButton(withTitle: String(localized: "Later"))
             if alert.runModal() == .alertFirstButtonReturn { openDownloadPage() }
         case .success:
-            alert.messageText = "CapyBar is up to date"
-            alert.informativeText = "Version \(installed) is the newest."
+            alert.messageText = String(localized: "CapyBar is up to date")
+            alert.informativeText = String(localized: "Version \(installed) is the newest.")
             alert.runModal()
         case .failure(let error):
             alert.alertStyle = .warning
-            alert.messageText = "Couldn’t check for updates"
+            alert.messageText = String(localized: "Couldn’t check for updates")
             alert.informativeText = error.localizedDescription
             alert.runModal()
         }

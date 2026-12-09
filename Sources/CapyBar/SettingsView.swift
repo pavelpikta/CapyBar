@@ -77,8 +77,9 @@ struct SettingsSection: View {
                 .disabled(!controller.canHide)
                 .help(
                     controller.canHide
-                        ? "Start CapyBar when you log in, so hidden icons stay hidden after a restart"
-                        : "Available once CapyBar is in the Applications folder")
+                        ? String(
+                            localized: "Start CapyBar when you log in, so hidden icons stay hidden after a restart")
+                        : String(localized: "Available once CapyBar is in the Applications folder"))
             if controller.loginItemNeedsApproval {
                 HStack(spacing: 4) {
                     Text("Allow CapyBar in Login Items to finish.")
@@ -254,9 +255,9 @@ private struct AppRow: View {
 
     private var help: String {
         guard entry.isRunning else {
-            return "Not running. Its icon stays hidden next time it starts; turn off to forget it."
+            return String(localized: "Not running. Its icon stays hidden next time it starts; turn off to forget it.")
         }
-        return isHidden ? "Hidden in CapyBar" : "Shown in the menu bar"
+        return isHidden ? String(localized: "Hidden in CapyBar") : String(localized: "Shown in the menu bar")
     }
 }
 
@@ -297,15 +298,15 @@ private struct TipsButton: View {
         .popover(isPresented: $isShown, arrowEdge: .bottom) {
             VStack(alignment: .leading, spacing: 12) {
                 group("Keys") {
-                    if let hotkey { tip(hotkey.displayString, "Open CapyBar") }
-                    tip("Type or ⌘F", "Search")
-                    tip("← → ↑ ↓", "Move around the panel")
-                    tip("Return", "Open an icon’s menu")
-                    tip("Esc", "Clear search / Close")
+                    if let hotkey { tip(Text(verbatim: hotkey.displayString), "Open CapyBar") }
+                    tip(Text("Type or ⌘F"), "Search")
+                    tip(Text(verbatim: "← → ↑ ↓"), "Move around the panel")
+                    tip(Text("Return"), "Open an icon’s menu")
+                    tip(Text("Esc"), "Clear search / Close")
                 }
                 group("Right-click") {
-                    tip("An app icon", "Same as in the menu bar")
-                    tip("The capybara", "Show All Icons and more")
+                    tip(Text("An app icon"), "Same as in the menu bar")
+                    tip(Text("The capybara"), "Show All Icons and more")
                 }
                 VStack(alignment: .leading, spacing: 4) {
                     note("Return or Space presses. Tab finishes the name you’re typing, then jumps to the next part.")
@@ -322,7 +323,7 @@ private struct TipsButton: View {
 
     /// A heading and its own grid, so each group sizes its key column to its own keys
     /// and everything starts at the same left edge.
-    private func group(_ title: String, @ViewBuilder rows: () -> some View) -> some View {
+    private func group(_ title: LocalizedStringResource, @ViewBuilder rows: () -> some View) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(title)
                 .font(.caption.weight(.semibold))
@@ -334,15 +335,15 @@ private struct TipsButton: View {
         }
     }
 
-    private func tip(_ keys: String, _ text: String) -> some View {
+    private func tip(_ keys: Text, _ text: LocalizedStringResource) -> some View {
         GridRow {
-            Text(keys)
+            keys
                 .foregroundStyle(.secondary)
             Text(text)
         }
     }
 
-    private func note(_ text: String) -> some View {
+    private func note(_ text: LocalizedStringResource) -> some View {
         Text(text)
             .font(.caption)
             .foregroundStyle(.secondary)
@@ -365,7 +366,7 @@ private struct ShortcutRow: View {
             }
             .frame(minHeight: SettingsMetrics.rowHeight)
             if let problem = controller.hotkeyProblem {
-                Text(problem)
+                Text(verbatim: problem)
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -414,8 +415,8 @@ private struct ShortcutRow: View {
     }
 
     private var title: String {
-        if controller.isRecordingHotkey { return "Press keys…" }
-        return controller.hotkey?.displayString ?? "Record"
+        if controller.isRecordingHotkey { return String(localized: "Press keys…") }
+        return controller.hotkey?.displayString ?? String(localized: "Record")
     }
 
     private func startRecording() {
@@ -464,7 +465,7 @@ private struct Card<Content: View>: View {
 /// A switch drawn as a tile, like a module of Control Center on the Mac: a circle filled
 /// while it is on with its state beside it, and its name under them, all from the left.
 private struct OptionTile: View {
-    let name: String
+    let name: LocalizedStringResource
     let symbol: String
     @Binding var isOn: Bool
 
@@ -475,13 +476,13 @@ private struct OptionTile: View {
     /// How far a caption may shrink before it is cut, in a narrow panel.
     private static let minimumScale: CGFloat = 0.85
 
-    init(_ name: String, symbol: String, isOn: Binding<Bool>) {
+    init(_ name: LocalizedStringResource, symbol: String, isOn: Binding<Bool>) {
         self.name = name
         self.symbol = symbol
         _isOn = isOn
     }
 
-    private var state: String { isOn ? "On" : "Off" }
+    private var state: String { isOn ? String(localized: "On") : String(localized: "Off") }
 
     var body: some View {
         Button {
@@ -494,7 +495,7 @@ private struct OptionTile: View {
                         .foregroundStyle(isOn ? Color.white : Color.primary)
                         .frame(width: Self.circle, height: Self.circle)
                         .background(isOn ? Color.accentColor : Color.primary.opacity(0.08), in: Circle())
-                    Text(state)
+                    Text(verbatim: state)
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
@@ -566,9 +567,9 @@ private enum SettingsMetrics {
 /// A section title above a card, small, bold and grey like in the Wi-Fi and Bluetooth
 /// menus: a panel under the menu bar, not a Settings window.
 private struct SectionHeader: View {
-    let title: String
+    let title: LocalizedStringResource
 
-    init(_ title: String) { self.title = title }
+    init(_ title: LocalizedStringResource) { self.title = title }
 
     var body: some View {
         Text(title)
@@ -584,13 +585,13 @@ private struct SectionHeader: View {
 /// it there; never the accent colour, which on a tile means "on"), its name, and an arrow
 /// that says it leaves CapyBar. Opening System Settings makes no request.
 private struct SystemSettingsButton: View {
-    let name: String
+    let name: LocalizedStringResource
     let symbol: String
     let action: () -> Void
 
     private static let iconSize: CGFloat = 16
 
-    init(_ name: String, symbol: String, action: @escaping () -> Void) {
+    init(_ name: LocalizedStringResource, symbol: String, action: @escaping () -> Void) {
         self.name = name
         self.symbol = symbol
         self.action = action
@@ -617,7 +618,7 @@ private struct SystemSettingsButton: View {
         }
         .buttonStyle(TileButtonStyle())
         .focusable(false)
-        .accessibilityLabel("\(name) settings")
+        .accessibilityLabel(Text("\(String(localized: name)) settings"))
         .accessibilityAddTraits(.isLink)
     }
 }
@@ -664,12 +665,15 @@ private struct CardDivider: View {
 /// `name` is what VoiceOver reads for the switch, `hint` after a pause; the label beside
 /// it is only drawn.
 private struct SwitchRow<Label: View>: View {
-    let name: String
-    var hint: String?
+    let name: LocalizedStringResource
+    var hint: LocalizedStringResource?
     @Binding var isOn: Bool
     @ViewBuilder var label: Label
 
-    init(_ name: String, hint: String? = nil, isOn: Binding<Bool>, @ViewBuilder label: () -> Label) {
+    init(
+        _ name: LocalizedStringResource, hint: LocalizedStringResource? = nil, isOn: Binding<Bool>,
+        @ViewBuilder label: () -> Label
+    ) {
         self.name = name
         self.hint = hint
         _isOn = isOn
@@ -686,7 +690,7 @@ private struct SwitchRow<Label: View>: View {
                 .toggleStyle(.switch)
                 .labelsHidden()
                 .controlSize(.mini)
-                .accessibilityHint(hint ?? "")
+                .accessibilityHint(hint.map { Text($0) } ?? Text(verbatim: ""))
         }
         .frame(minHeight: SettingsMetrics.rowHeight)
     }
@@ -694,7 +698,7 @@ private struct SwitchRow<Label: View>: View {
 
 extension SwitchRow where Label == Text {
     /// A row whose label is just its name.
-    init(_ name: String, isOn: Binding<Bool>) {
+    init(_ name: LocalizedStringResource, isOn: Binding<Bool>) {
         self.init(name, isOn: isOn) { Text(name) }
     }
 }

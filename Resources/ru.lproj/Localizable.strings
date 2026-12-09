@@ -1,0 +1,163 @@
+/* Russian. The key is the English text used in the code; keep every %@ / %d / %lld. */
+
+/* Panel */
+"Version %@" = "Версия %@";
+"Update to %@" = "Обновить до %@";
+"Update to CapyBar %@" = "Обновить до CapyBar %@";
+"Opens the download page" = "Открывает страницу загрузки";
+"Opens the download page on GitHub" = "Открывает страницу загрузки на GitHub";
+"Open the download page on GitHub" = "Открыть страницу загрузки на GitHub";
+"Move to Applications" = "Переместить в «Программы»";
+"Move CapyBar into the Applications folder and open it again from there" = "Переместить CapyBar в папку «Программы» и снова открыть его оттуда";
+"Open System Settings…" = "Открыть Системные настройки…";
+"All icons are showing." = "Все значки показаны.";
+"Hide Again" = "Скрыть снова";
+"Hide the icons in CapyBar again" = "Снова скрыть значки в CapyBar";
+"Settings" = "Настройки";
+"No matching icons" = "Нет подходящих значков";
+"Connected" = "Подключено";
+"Not Connected" = "Не подключено";
+"Open the menu of %@" = "Открыть меню «%@»";
+"%@, %@" = "%@, %@";
+"In Use" = "Используется";
+"%@, in use" = "%@, используется";
+"Open the menu for video effects and Mic Mode" = "Открыть меню видеоэффектов и режимов микрофона";
+"Choose Apps…" = "Выбрать приложения…";
+"Choose the apps to hide" = "Выберите приложения, значки которых нужно скрыть";
+"Looking for icons…" = "Ищем значки…";
+"None of the hidden apps are running right now." = "Сейчас ни одно из скрытых приложений не запущено.";
+"Turn on the apps to hide below." = "Включите ниже приложения, которые нужно скрыть.";
+"Nothing hidden yet." = "Пока ничего не скрыто.";
+"Search" = "Поиск";
+"Clear (Esc)" = "Очистить (Esc)";
+"Clear search" = "Очистить поиск";
+"%@ — not running" = "%@ — не запущено";
+"%@. Click to open it." = "%@. Нажмите, чтобы открыть.";
+"This version of macOS isn’t supported" = "Эта версия macOS не поддерживается";
+"CapyBar works on macOS 27 only." = "CapyBar работает только в macOS 27.";
+"Allow CapyBar to hide icons" = "Разрешите CapyBar скрывать значки";
+"CapyBar needs Accessibility to find and open menu bar icons." = "CapyBar нужен доступ к универсальному доступу, чтобы находить и открывать значки в строке меню.";
+
+/* Settings */
+"Options" = "Параметры";
+"Menu Bar" = "Строка меню";
+"Login Items" = "Объекты входа";
+"%@ settings" = "Настройки: %@";
+"Open Menu Bar settings, where macOS shows or hides its own items" = "Открыть настройки строки меню, где macOS показывает или скрывает свои элементы";
+"Open Login Items settings, where macOS lists what starts at login" = "Открыть настройки объектов входа, где macOS перечисляет, что запускается при входе";
+"Keep apps that aren’t running" = "Оставлять незапущенные приложения";
+"Keep hidden apps that aren’t running in this panel, greyed out; click one to open it" = "Оставлять в панели скрытые приложения, которые не запущены, серым цветом; нажмите на одно, чтобы открыть его";
+"Open at login" = "Открывать при входе";
+"Start CapyBar when you log in, so hidden icons stay hidden after a restart" = "Запускать CapyBar при входе, чтобы скрытые значки оставались скрытыми после перезагрузки";
+"Available once CapyBar is in the Applications folder" = "Доступно, когда CapyBar находится в папке «Программы»";
+"Allow CapyBar in Login Items to finish." = "Разрешите CapyBar в объектах входа, чтобы завершить настройку.";
+"Open Settings…" = "Открыть настройки…";
+"Hide new apps" = "Скрывать новые";
+"Hide a newly installed app’s icon the first time it appears" = "Скрывать значок только что установленного приложения, когда он впервые появляется";
+"VPN status" = "Статус VPN";
+"Add a shield to the capybara while a VPN is connected, and a row under the icons that opens the VPN app’s menu. CapyBar reads this from macOS; nothing is sent." = "Показывать щит на капибаре, пока VPN подключён, и строку под значками, которая открывает меню VPN-приложения. CapyBar узнаёт это от macOS; ничего не отправляется.";
+"Update check" = "Проверка обновлений";
+"Check for a new version once a day: CapyBar downloads a small file from GitHub with the newest version number. Nothing about you or your apps is sent." = "Проверять наличие новой версии раз в день: CapyBar загружает с GitHub небольшой файл с номером последней версии. Ничего о вас и ваших приложениях не отправляется.";
+"On" = "Вкл.";
+"Off" = "Выкл.";
+"Menu bar icons" = "Значки строки меню";
+"Hide" = "Скрыть";
+"Hide %@" = "Скрыть «%@»";
+"Drag to reorder" = "Перетащите, чтобы изменить порядок";
+"Not running" = "Не запущено";
+"Not running. Its icon stays hidden next time it starts; turn off to forget it." = "Не запущено. Его значок останется скрытым при следующем запуске; выключите, чтобы забыть о нём.";
+"Hidden in CapyBar" = "Скрыто в CapyBar";
+"Shown in the menu bar" = "Показано в строке меню";
+"No other icons in the menu bar." = "В строке меню нет других значков.";
+"Open CapyBar on GitHub" = "Открыть CapyBar на GitHub";
+"Keyboard shortcut" = "Сочетание клавиш";
+"Opens CapyBar from any app. Click the box, then press the keys." = "Открывает CapyBar из любого приложения. Нажмите на поле, затем нажмите клавиши.";
+"Press keys…" = "Нажмите клавиши…";
+"Record" = "Записать";
+"Remove shortcut" = "Удалить сочетание";
+"%@ is taken by macOS or another app. Choose another shortcut." = "%@ уже занято macOS или другим приложением. Выберите другое сочетание.";
+
+/* Help popover */
+"Help" = "Справка";
+"Keys" = "Клавиши";
+"Type or ⌘F" = "Печатайте или ⌘F";
+"Return" = "Return";
+"Esc" = "Esc";
+"Open CapyBar" = "Открыть CapyBar";
+"Move around the panel" = "Перемещение по панели";
+"Open an icon’s menu" = "Открыть меню значка";
+"Clear search / Close" = "Очистить поиск / Закрыть";
+"Right-click" = "Правый клик";
+"An app icon" = "Значок приложения";
+"The capybara" = "Капибара";
+"Same as in the menu bar" = "Как в строке меню";
+"Show All Icons and more" = "Показать все значки и другое";
+"Return or Space presses. Tab finishes the name you’re typing, then jumps to the next part." = "Return или пробел нажимает. Tab дописывает вводимое название, затем переходит к следующей части.";
+"Set a keyboard shortcut in settings to open CapyBar from any app." = "Задайте сочетание клавиш в настройках, чтобы открывать CapyBar из любого приложения.";
+
+/* Menu bar icon, menu, alerts */
+"%@ connected" = "%@ подключён";
+"Search Hidden Icons" = "Искать скрытые значки";
+"Hide Icons Again" = "Скрыть значки снова";
+"Show All Icons" = "Показать все значки";
+"Settings…" = "Настройки…";
+"Download CapyBar %@" = "Загрузить CapyBar %@";
+"Checking for Updates…" = "Проверка обновлений…";
+"Check for Updates…" = "Проверить обновления…";
+"Uninstall CapyBar…" = "Удалить CapyBar…";
+"Quit CapyBar" = "Завершить CapyBar";
+"Uninstall CapyBar?" = "Удалить CapyBar?";
+"All icons come back to the menu bar. CapyBar and its settings move to the Trash." = "Все значки вернутся в строку меню. CapyBar и его настройки будут перемещены в Корзину.";
+"Move to Trash" = "Переместить в Корзину";
+"Cancel" = "Отмена";
+"CapyBar %@ is available" = "Доступен CapyBar %@";
+"You have %@. Download the new version and open it: it replaces this one in Applications." = "У вас версия %@. Загрузите новую версию и откройте её: она заменит эту в папке «Программы».";
+"Download" = "Загрузить";
+"Later" = "Позже";
+"CapyBar is up to date" = "У вас последняя версия CapyBar";
+"Version %@ is the newest." = "Версия %@ — самая новая.";
+"Couldn’t check for updates" = "Не удалось проверить обновления";
+"GitHub answered with HTTP %lld." = "GitHub ответил с кодом HTTP %lld.";
+"GitHub sent something that isn’t a CapyBar version." = "GitHub прислал не номер версии CapyBar.";
+"Nothing to uninstall: the CapyBar app was not found." = "Нечего удалять: приложение CapyBar не найдено.";
+"Couldn’t uninstall CapyBar: %@" = "Не удалось удалить CapyBar: %@";
+"Couldn’t move CapyBar to the Trash: %@. Drag it there yourself." = "Не удалось переместить CapyBar в Корзину: %@. Перетащите его туда сами.";
+"exit code %d" = "код выхода %d";
+
+/* Moving into Applications */
+"Couldn’t move CapyBar to Applications: another app named CapyBar is already there." = "Не удалось переместить CapyBar в «Программы»: там уже есть другое приложение с названием CapyBar.";
+"Couldn’t move CapyBar to Applications: macOS didn’t allow it. Drag CapyBar into Applications in Finder and open it from there." = "Не удалось переместить CapyBar в «Программы»: macOS не разрешила. Перетащите CapyBar в «Программы» в Finder и откройте его оттуда.";
+"Couldn’t move CapyBar to Applications: %@" = "Не удалось переместить CapyBar в «Программы»: %@";
+"this copy isn’t an app bundle." = "эта копия не является пакетом приложения.";
+"%@ is a link." = "%@ — это ссылка.";
+"couldn’t open the copy in Applications." = "не удалось открыть копию в «Программах».";
+"the downloaded copy changed while CapyBar was running." = "загруженная копия изменилась, пока работал CapyBar.";
+"CapyBar is there now, but couldn’t reopen. Quit it and open it from Applications." = "CapyBar теперь там, но не удалось открыть его снова. Завершите его и откройте из «Программ».";
+"To hide icons, CapyBar must run from the Applications folder." = "Чтобы скрывать значки, CapyBar должен запускаться из папки «Программы».";
+"Another copy of CapyBar, in %@, stops this one from hiding icons. Move it to the Trash and open CapyBar again." = "Другая копия CapyBar в «%@» мешает этой скрывать значки. Переместите её в Корзину и снова откройте CapyBar.";
+"macOS doesn’t know this copy of CapyBar yet. Quit it and open it again." = "macOS ещё не знает эту копию CapyBar. Завершите её и откройте снова.";
+
+/* Reports in the panel */
+"Now hidden: %@." = "Теперь скрыто: %@.";
+"Couldn’t find the menu bar icon of %@." = "Не удалось найти значок «%@» в строке меню.";
+"Couldn’t open the camera and microphone menu: macOS didn’t show it." = "Не удалось открыть меню камеры и микрофона: macOS его не показала.";
+"The camera and microphone menu didn’t open." = "Меню камеры и микрофона не открылось.";
+"Couldn’t find %@." = "Не удалось найти %@.";
+"Couldn’t open the app: %@" = "Не удалось открыть приложение: %@";
+"Couldn’t open the menu of %@: not enough room in the menu bar." = "Не удалось открыть меню «%@»: в строке меню не хватает места.";
+"%@ has no menu bar icon." = "У «%@» нет значка в строке меню.";
+"CapyBar needs Accessibility permission." = "CapyBar нужно разрешение «Универсальный доступ».";
+"the app isn’t running from the Applications folder" = "приложение запущено не из папки «Программы»";
+"not enough room in the menu bar" = "в строке меню не хватает места";
+"Couldn’t open the menu of %@: %@." = "Не удалось открыть меню «%@»: %@.";
+"%@ isn’t responding." = "«%@» не отвечает.";
+"This version of macOS isn’t supported." = "Эта версия macOS не поддерживается.";
+"Couldn’t hide icons." = "Не удалось скрыть значки.";
+
+/* Camera and microphone */
+"Camera and Microphone" = "Камера и микрофон";
+"Camera" = "Камера";
+"Microphone" = "Микрофон";
+"Camera and microphone in use" = "Камера и микрофон используются";
+"Camera in use" = "Камера используется";
+"Microphone in use" = "Микрофон используется";

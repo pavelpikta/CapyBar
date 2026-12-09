@@ -49,8 +49,8 @@ public enum UpdateCheckError: LocalizedError, Equatable {
 
     public var errorDescription: String? {
         switch self {
-        case .http(let status): "GitHub answered with HTTP \(status)."
-        case .badData: "GitHub sent something that isn’t a CapyBar version."
+        case .http(let status): String(localized: "GitHub answered with HTTP \(status).")
+        case .badData: String(localized: "GitHub sent something that isn’t a CapyBar version.")
         }
     }
 }

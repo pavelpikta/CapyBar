@@ -29,6 +29,7 @@ scripts/bundle.sh                                                            # b
 | Microphone and camera (dot on the capybara, row in the panel that opens macOS's menu for them) | `CapyBarCore/CaptureWatch.swift`, `CaptureControls.swift`; wired in `CapyBar/CubbyController.swift` (Microphone and camera section), drawn in `CapybaraIcon.swift`, `PanelView.swift` |
 | Clicking the clock while icons are hidden (opens Notification Center) | `CapyBarCore/ClockBridge.swift` (`ClockGate` decides which clicks the tap holds, `ClockEngine` runs a session), lift and resume in `Restriction.swift`; wired in `CapyBar/CubbyController.swift` (Clock section) |
 | Global shortcut | `CapyBar/HotkeyCenter.swift`, `CapyBarCore/KeyCombo.swift` |
+| Languages (English in code, Russian in `Resources/ru.lproj/Localizable.strings`, copied in by `bundle.sh`) | Every user-visible string is its own key: write `String(localized: "…")` for a `String`, a plain literal for SwiftUI `Text`/`Button`/`.help`; then add the translation (keep every `%@`/`%d`). `CapyBarTests/LocalizationTests.swift` checks the file |
 | Stored settings | `CapyBarCore/Preferences.swift` |
 | App state, glue between all of the above | `CapyBar/CubbyController.swift` |
 | Menu bar icon, right-click menu, opening and closing the panel | `CapyBar/StatusItemController.swift`, `CapybaraIcon.swift`, `CapyBarCore/OutsideClickWatcher.swift` |

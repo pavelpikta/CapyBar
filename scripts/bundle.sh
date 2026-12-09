@@ -95,6 +95,7 @@ cp Resources/Info.plist "$APP/Contents/Info.plist"
   -c "Set :CFBundleVersion $BUILD" \
   "$APP/Contents/Info.plist"
 cp Resources/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
+cp -R Resources/ru.lproj "$APP/Contents/Resources/"
 if [[ "$IDENTITY" == "-" ]]; then
   codesign --force --sign - --options runtime --timestamp=none "$APP"
 else

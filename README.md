@@ -48,6 +48,7 @@ CapyBar removes the icons of the apps you choose from the menu bar. Click the ca
 - **See your VPN.** The capybara wears a small shield while a VPN is on.
 - **Know when the mic or camera is on.** An orange or green dot shows on the capybara.
 - **The clock still works.** Click it and Notification Center opens.
+- **In your language.** English and Russian (Русский), following the language of macOS.
 
 <table>
   <tr>

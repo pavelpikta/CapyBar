@@ -514,13 +514,15 @@ final class CubbyController {
     var installMessage: String? {
         switch installProblem {
         case .outsideApplications:
-            return "To hide icons, CapyBar must run from the Applications folder."
+            return String(localized: "To hide icons, CapyBar must run from the Applications folder.")
         case .otherCopy(let path?):
             let folder = FileManager.default.displayName(atPath: (path as NSString).deletingLastPathComponent)
-            return "Another copy of CapyBar, in \(folder), stops this one from hiding icons. "
-                + "Move it to the Trash and open CapyBar again."
+            return String(
+                localized:
+                    "Another copy of CapyBar, in \(folder), stops this one from hiding icons. Move it to the Trash and open CapyBar again."
+            )
         case .otherCopy(nil):
-            return "macOS doesn’t know this copy of CapyBar yet. Quit it and open it again."
+            return String(localized: "macOS doesn’t know this copy of CapyBar yet. Quit it and open it again.")
         case nil:
             return nil
         }
@@ -657,7 +659,9 @@ final class CubbyController {
             launch(bundleID)
         } else {
             reportFailure(
-                .app(bundleID: bundleID, text: "Couldn’t find the menu bar icon of \(Self.appName(bundleID))."))
+                .app(
+                    bundleID: bundleID,
+                    text: String(localized: "Couldn’t find the menu bar icon of \(Self.appName(bundleID)).")))
         }
     }
 
@@ -687,9 +691,10 @@ final class CubbyController {
             switch outcome {
             case .opened: break
             case .pillMissing:
-                reportFailure(.general("Couldn’t open the camera and microphone menu: macOS didn’t show it."))
+                reportFailure(
+                    .general(String(localized: "Couldn’t open the camera and microphone menu: macOS didn’t show it.")))
             case .noResponse:
-                reportFailure(.general("The camera and microphone menu didn’t open."))
+                reportFailure(.general(String(localized: "The camera and microphone menu didn’t open.")))
             }
         }
     }
@@ -1150,7 +1155,8 @@ final class CubbyController {
         if showsNotRunningApps {
             for (offset, app) in appEntries.enumerated() where !app.isRunning {
                 let entry = PanelEntry(
-                    bundleID: app.bundleID, item: nil, title: "\(app.name) — not running", icon: app.icon)
+                    bundleID: app.bundleID, item: nil, title: String(localized: "\(app.name) — not running"),
+                    icon: app.icon)
                 ranked.append(((rank(app.bundleID), items.count + offset), entry))
             }
         }
@@ -1163,7 +1169,7 @@ final class CubbyController {
         guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) else {
             // Not brought back at once: the panel has only just closed and CapyBar may still
             // be active, which could close a panel shown now before it is seen.
-            notes.post(.app(bundleID: bundleID, text: "Couldn’t find \(bundleID)."))
+            notes.post(.app(bundleID: bundleID, text: String(localized: "Couldn’t find \(bundleID).")))
             return
         }
         notes.clearReport()
@@ -1172,7 +1178,7 @@ final class CubbyController {
             guard let error else { return }
             let text = error.localizedDescription
             Task { @MainActor [weak self] in
-                self?.reportFailure(.app(bundleID: bundleID, text: "Couldn’t open the app: \(text)"))
+                self?.reportFailure(.app(bundleID: bundleID, text: String(localized: "Couldn’t open the app: \(text)")))
             }
         }
     }
@@ -1250,13 +1256,13 @@ final class CubbyController {
         let text: String
         switch missing {
         case .folded:
-            text = "Couldn’t open the menu of \(name): not enough room in the menu bar."
+            text = String(localized: "Couldn’t open the menu of \(name): not enough room in the menu bar.")
         case .none:
             iconless.insert(bundleID)
             prefs.iconless = iconless
-            text = "\(name) has no menu bar icon."
+            text = String(localized: "\(name) has no menu bar icon.")
         case .notFound:
-            text = "Couldn’t find the menu bar icon of \(name)."
+            text = String(localized: "Couldn’t find the menu bar icon of \(name).")
         }
         reportFailure(.app(bundleID: bundleID, text: text))
         rebuildEntries()
@@ -1283,7 +1289,7 @@ final class CubbyController {
         // A reveal sent while lifted for the clock would wait for Notification Center.
         restoreAfterLift()
         guard isTrusted else {
-            notes.post(.general("CapyBar needs Accessibility permission."))
+            notes.post(.general(String(localized: "CapyBar needs Accessibility permission.")))
             return false
         }
         return true
@@ -1323,13 +1329,17 @@ final class CubbyController {
             let name = Self.appName(item.bundleID)
             let reason =
                 if app != nil, !isResolvedCopy {
-                    "the app isn’t running from the Applications folder"
+                    String(localized: "the app isn’t running from the Applications folder")
                 } else {
-                    "not enough room in the menu bar"
+                    String(localized: "not enough room in the menu bar")
                 }
-            reportFailure(.app(bundleID: item.bundleID, text: "Couldn’t open the menu of \(name): \(reason)."))
+            reportFailure(
+                .app(bundleID: item.bundleID, text: String(localized: "Couldn’t open the menu of \(name): \(reason).")))
         case .noResponse:
-            reportFailure(.app(bundleID: item.bundleID, text: "\(Self.appName(item.bundleID)) isn’t responding."))
+            reportFailure(
+                .app(
+                    bundleID: item.bundleID, text: String(localized: "\(Self.appName(item.bundleID)) isn’t responding.")
+                ))
         }
     }
 
@@ -1355,13 +1365,13 @@ final class CubbyController {
     }
 
     private static func shortcutTaken(_ combo: KeyCombo) -> String {
-        "\(combo.displayString) is taken by macOS or another app. Choose another shortcut."
+        String(localized: "\(combo.displayString) is taken by macOS or another app. Choose another shortcut.")
     }
 
     private static func describe(_ failure: Restriction.Failure) -> String {
         switch failure {
-        case .unavailable: "This version of macOS isn’t supported."
-        case .rejected: "Couldn’t hide icons."
+        case .unavailable: String(localized: "This version of macOS isn’t supported.")
+        case .rejected: String(localized: "Couldn’t hide icons.")
         }
     }
 }
